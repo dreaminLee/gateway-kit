@@ -1,0 +1,37 @@
+#!/bin/sh
+# 提交信息格式：<type>(<scope>): <摘要>
+set -e
+
+msg_file=$1
+[ -n "$msg_file" ] && [ -f "$msg_file" ] || exit 0
+
+header=$(head -n 1 "$msg_file")
+case "$header" in
+  "Merge "*|"Revert "*|fixup!*|squash!*) exit 0 ;;
+esac
+
+types='feat|fix|docs|chore|refactor|test|build|ci|perf|revert'
+if ! printf '%s' "$header" | grep -Eq "^(${types})(\([a-z0-9._-]+\))?: .+"; then
+  printf '提交信息需为 "<类型>: <摘要>"，类型取 %s\n' "$(printf '%s' "$types" | tr '|' '/')" >&2
+  printf '当前：%s\n' "$header" >&2
+  exit 1
+fi
+
+len=$(printf '%s' "$header" | wc -m | tr -d ' ')
+if [ "$len" -gt 72 ]; then
+  printf '首行 %s 字符，上限 72\n' "$len" >&2
+  exit 1
+fi
+
+case "$header" in
+  *.|*。) printf '摘要不要以句号结尾\n' >&2; exit 1 ;;
+  *' ') printf '摘要不要以空格结尾\n' >&2; exit 1 ;;
+esac
+
+second=$(sed -n '2p' "$msg_file")
+if [ -n "$second" ]; then
+  printf '第二行需留空，正文从第三行开始\n' >&2
+  exit 1
+fi
+
+exit 0
