@@ -70,7 +70,7 @@
 
 ### P8 verify 与巡检
 
-- 工作：`verify` 的本地、指定目标、远端观测三种探测；带观测点的表格与最差项聚合；mDNS 检查的双平台实现；`report.txt`；定时器安装；按规格要求的覆盖项补齐 gate 快照与 functional 功能测试。
+- 工作：`verify` 的本地、指定目标、远端观测三种探测；带观测点的表格与最差项聚合；mDNS 检查的双平台实现；`report.txt`（render 忽略）；systemd timer 与 LaunchAgent 的 `timer install`；补齐功能测试。
 - 出口：运行中的 fixture 网关全绿；停上游、错 Host、关端口各产生规格规定的判定；远端观测结果与本地一致；定时任务失败时非 0 退出。
 
 ### P9 模板与发布

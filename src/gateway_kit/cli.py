@@ -41,8 +41,11 @@ def build_parser() -> argparse.ArgumentParser:
     commands.add_parser("down", help="停止网关容器")
 
     verify = commands.add_parser("verify", help="探测网关入口")
-    verify.add_argument("--target", metavar="IP", help="直接探测该地址")
-    verify.add_argument("--external", metavar="SSH_HOST", help="在远端主机上发起探测")
+    verify_target = verify.add_mutually_exclusive_group()
+    verify_target.add_argument("--target", metavar="IP", help="直接探测该地址")
+    verify_target.add_argument(
+        "--external", metavar="SSH_HOST", help="在远端主机上发起探测"
+    )
 
     mdns = commands.add_parser("mdns", help="mDNS 发布器")
     mdns_commands = mdns.add_subparsers(
@@ -173,6 +176,34 @@ def cmd_down(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_verify(args: argparse.Namespace) -> int:
+    from .verify import render_table, run_verify, write_report
+
+    config_dir = _config_dir(args)
+    config = load_config(config_dir)
+    result = run_verify(config, target=args.target, external=args.external)
+    print(render_table(result), end="")
+    try:
+        report = write_report(config, result)
+    except OSError as exc:
+        raise GatewayError(f"写入 report.txt 失败：{exc}") from exc
+    print(f"报告：{report}")
+    return 0 if not result.failed else 1
+
+
+def cmd_timer(args: argparse.Namespace) -> int:
+    if args.timer_command != "install":
+        print(f"gateway: timer {args.timer_command} 尚未实现", file=sys.stderr)
+        return 2
+    config_dir = _config_dir(args)
+    from .timer import install_timer
+
+    paths = install_timer(config_dir)
+    for path in paths:
+        print(path)
+    return 0
+
+
 def cmd_mdns(args: argparse.Namespace) -> int:
     if args.mdns_command != "serve":
         print(f"gateway: mdns {args.mdns_command} 尚未实现", file=sys.stderr)
@@ -195,11 +226,11 @@ COMMANDS = {
     "render": cmd_render,
     "up": cmd_up,
     "down": cmd_down,
-    "verify": cmd_not_implemented,
+    "verify": cmd_verify,
     "mdns": cmd_mdns,
     "init": cmd_not_implemented,
     "new-service": cmd_not_implemented,
-    "timer": cmd_not_implemented,
+    "timer": cmd_timer,
 }
 
 

@@ -152,6 +152,47 @@ def registration_command(name: str, ip: str, http_port: int) -> list[str]:
     ]
 
 
+def build_query(name: str, qtype: int = TYPE_A) -> bytes:
+    labels = b""
+    for part in name.rstrip(".").split("."):
+        labels += bytes([len(part)]) + part.encode("ascii")
+    return (
+        struct.pack("!HHHHHH", 0, 0, 1, 0, 0, 0)
+        + labels
+        + b"\x00"
+        + struct.pack("!HH", qtype, CLASS_IN)
+    )
+
+
+def response_ipv4(data: bytes) -> tuple[str, ...]:
+    if len(data) < 12:
+        return ()
+    _identifier, _flags, questions, answers = struct.unpack("!HHHH", data[:8])
+    offset = 12
+    try:
+        for _ in range(questions):
+            _name, offset = _read_name(data, offset)
+            offset += 4
+        addresses: list[str] = []
+        for _ in range(answers):
+            _name, offset = _read_name(data, offset)
+            if offset + 10 > len(data):
+                break
+            record_type, _record_class, _ttl, length = struct.unpack(
+                "!HHIH", data[offset : offset + 10]
+            )
+            offset += 10
+            if offset + length > len(data):
+                break
+            payload = data[offset : offset + length]
+            offset += length
+            if record_type == TYPE_A and length == 4:
+                addresses.append(socket.inet_ntoa(payload))
+        return tuple(addresses)
+    except ValueError:
+        return ()
+
+
 def parse_query(data: bytes) -> Query:
     if len(data) < 12:
         raise ValueError("DNS 报文过短")

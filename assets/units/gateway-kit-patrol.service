@@ -1,0 +1,8 @@
+[Unit]
+Description=gateway-kit patrol
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh "@PATROL_SCRIPT@"

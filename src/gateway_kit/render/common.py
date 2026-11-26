@@ -32,6 +32,7 @@ from .nginx_l4 import (
 from .summary import render_summary
 
 _CHANGE_LABEL = {"new": "新增", "modified": "修改", "extra": "多余"}
+_IGNORED_GENERATED = {"report.txt"}
 
 
 @dataclass(frozen=True)
@@ -213,7 +214,7 @@ def _compare_generated(generated: Path, plan: dict[str, Product]) -> tuple[Chang
             if not file_path.is_file():
                 continue
             relative = file_path.relative_to(generated).as_posix()
-            if relative not in planned:
+            if relative not in planned and relative not in _IGNORED_GENERATED:
                 changes.append(Change("extra", relative, file_path.read_bytes(), None))
 
     return tuple(changes)

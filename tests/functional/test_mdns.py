@@ -10,6 +10,7 @@ from gateway_kit.cli import main
 from gateway_kit.errors import GatewayError
 from gateway_kit.mdns import (
     Query,
+    build_query,
     build_response,
     effective_mode,
     handle_packet,
@@ -18,6 +19,7 @@ from gateway_kit.mdns import (
     parse_query,
     read_names,
     registration_command,
+    response_ipv4,
     serve,
 )
 from gateway_kit.paths import KIT_ROOT
@@ -132,6 +134,17 @@ def test_parse_query():
     assert query.name == "app.demo-host.local"
     assert query.qtype == 28
     assert query.qclass == 1
+
+
+def test_build_query_round_trip():
+    query = parse_query(build_query("app.demo-host.local", 28))
+    assert query.name == "app.demo-host.local"
+    assert query.qtype == 28
+
+
+def test_response_ipv4_extracts_addresses():
+    response = build_response(parse_query(_query("app.demo-host.local")), "192.0.2.10")
+    assert response_ipv4(response) == ("192.0.2.10",)
 
 
 def test_response_has_a_record():

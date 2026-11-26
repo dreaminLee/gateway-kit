@@ -121,6 +121,8 @@ gateway-kit/
 ├── src/gateway_kit/
 │   ├── config.py                # 加载/合并 machine + services.d
 │   ├── validate.py
+│   ├── verify.py                # 本地/目标/远端探测
+│   ├── timer.py                 # 巡检定时器安装
 │   ├── render/
 │   │   ├── common.py             # 产物模型、比对、落盘、单代快照
 │   │   ├── summary.py
@@ -332,7 +334,7 @@ machine.toml + machine.local.toml + services.d/*.toml
         └─ render summary.txt
 ```
 
-`render` 幂等：内容不变不落盘。`render --check` 校验 schema 与生成物，并与磁盘比对：一致返回 0，不一致返回非 0，不写盘。`--diff` 额外打印逐文件差异。
+`render` 幂等：内容不变不落盘。`render --check` 校验 schema 与生成物，并与磁盘比对：一致返回 0，不一致返回非 0，不写盘。`--diff` 额外打印逐文件差异。`generated/report.txt` 是 verify 的运行时产物，不进入渲染计划，比对与清理时忽略。
 
 ### 6.2 产物
 
@@ -350,6 +352,7 @@ machine.toml + machine.local.toml + services.d/*.toml
 | `generated/firewall.ps1` | WSL 需放行的 TCP/UDP 端口 |
 | `generated/firewall.expected.txt` | 应存在的规则清单（协议 + 端口）；firewall.ps1 读取它生成规则 |
 | `generated/summary.txt` | 人读的入口与端口一览（A/B/C、l4、direct） |
+| `generated/report.txt` | verify 的运行时报告，不参与 render 比对 |
 
 ### 6.3 Caddy 生成规则
 
@@ -514,7 +517,7 @@ networks:
 - 网关自身 `/health`（`<LAN_IP>:<http_port>` 与 `<label>.local`）。
 - 每个 A/B：`curl -H "Host: ..." http://127.0.0.1:<http_port>/`；200 命中，404 表示该 Host 未声明，502 表示上游未起。
 - 每个 C：`curl http://127.0.0.1:<port>/` 或 TCP 连接；端口未声明时连接被拒。
-- 每个 L4：TCP connect（bash `/dev/tcp` 或 `nc`）。
+- 每个 L4：TCP connect（bash `/dev/tcp` 或 `nc`）。UDP 条目没有 TCP 握手，表中标为跳过，不计入失败。
 - mDNS：`dns-sd -G v4 <name>`（macOS）；Linux 用标准库向应答机器的 5353 发 A 查询（没装 nss-mdns 时 `getent hosts` 查不到 `.local`），拿到 `<LAN_IP>` 则通过，否则警告。
 - 跨机探测（两个入口共用同一套判定）：
   - `--target <IP>`：CLI 直接向该 IP 发起请求，用于在观测机上手动执行。
