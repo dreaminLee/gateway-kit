@@ -75,7 +75,7 @@
 
 ### P9 模板与发布
 
-- 工作：主机仓库模板（忽略规则、示例配置、薄包装、pre-commit、submodule 说明）；服务模板（清单与栈骨架、外部网络、环境变量示例）；`init`/`new-service`/`timer install`；首个 tag。
+- 工作：主机仓库模板（忽略规则、示例配置、薄包装、pre-commit、submodule 说明）；服务模板（清单与栈骨架、外部网络、环境变量示例）；`init`/`new-service`；首个 tag。
 - 出口：临时目录从零走完初始化、渲染、起停、门禁；submodule 升级与回滚演练通过；`init` 重跑不覆盖已有文件。
 
 ### P10 验收

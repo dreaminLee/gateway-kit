@@ -1,0 +1,11 @@
+[machine]
+lan_ip = "192.0.2.10"     # 改成这台机器的 LAN IPv4
+# vpn_ip = "198.51.100.10"
+
+[hosts]
+# 宿主服务的稳定别名 -> 实际地址，渲染进 extra_hosts
+# jellyfin-host = "192.0.2.10"
+
+[l4_allow]
+lan = ["192.0.2.0/24"]    # 改成 LAN CIDR
+# vpn = ["198.51.100.0/24"]

@@ -1,0 +1,9 @@
+[service]
+slug     = "{{SLUG}}"
+name     = "{{NAME}}"
+desc     = ""
+icon     = ""
+upstream = "{{SLUG}}:3000"
+# port   = 8088                         # 省略时由 ports.lock 分配
+nav      = true
+enabled  = true

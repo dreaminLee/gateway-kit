@@ -191,6 +191,40 @@ def cmd_verify(args: argparse.Namespace) -> int:
     return 0 if not result.failed else 1
 
 
+def _host_root(args: argparse.Namespace) -> Path:
+    if args.config_dir is not None:
+        path = Path(args.config_dir).expanduser().resolve()
+        return path.parent if path.name == "gateway" else path
+    return Path.cwd().resolve()
+
+
+def cmd_init(args: argparse.Namespace) -> int:
+    from .scaffold import init_host
+
+    host_root = _host_root(args)
+    created = init_host(host_root)
+    for path in created:
+        print(path)
+    if not created:
+        print("主机仓库骨架已存在，未覆盖任何文件")
+    else:
+        print(
+            f"已生成 {len(created)} 个文件；"
+            "编辑 gateway/machine.local.toml 后运行 render"
+        )
+    return 0
+
+
+def cmd_new_service(args: argparse.Namespace) -> int:
+    from .scaffold import new_service
+
+    paths = new_service(_host_root(args), args.slug)
+    for path in paths:
+        print(path)
+    print(f"服务 {args.slug} 已生成；修改清单与 stacks/{args.slug}/ 后再 render")
+    return 0
+
+
 def cmd_timer(args: argparse.Namespace) -> int:
     if args.timer_command != "install":
         print(f"gateway: timer {args.timer_command} 尚未实现", file=sys.stderr)
@@ -216,11 +250,6 @@ def cmd_mdns(args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_not_implemented(args: argparse.Namespace) -> int:
-    print(f"gateway: 子命令 {args.command} 尚未实现", file=sys.stderr)
-    return 2
-
-
 COMMANDS = {
     "check": cmd_check,
     "render": cmd_render,
@@ -228,8 +257,8 @@ COMMANDS = {
     "down": cmd_down,
     "verify": cmd_verify,
     "mdns": cmd_mdns,
-    "init": cmd_not_implemented,
-    "new-service": cmd_not_implemented,
+    "init": cmd_init,
+    "new-service": cmd_new_service,
     "timer": cmd_timer,
 }
 

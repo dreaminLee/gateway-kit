@@ -1,0 +1,5 @@
+#!/bin/sh
+set -e
+here=$(cd -- "$(dirname -- "$0")" && pwd)
+host_root=$(cd -- "$here/.." && pwd)
+exec bash "$host_root/gateway/gateway" check

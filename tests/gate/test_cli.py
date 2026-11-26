@@ -79,12 +79,14 @@ class CliTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("machine.toml", stderr.getvalue())
 
-    def test_unimplemented_command_exits_2(self):
+    def test_missing_argument_exits_2(self):
         stderr = io.StringIO()
-        with contextlib.redirect_stderr(stderr):
-            code = main(["init"])
-        self.assertEqual(code, 2)
-        self.assertIn("尚未实现", stderr.getvalue())
+        with (
+            contextlib.redirect_stderr(stderr),
+            self.assertRaises(SystemExit) as ctx,
+        ):
+            main(["new-service"])
+        self.assertEqual(ctx.exception.code, 2)
 
     def test_unknown_command_exits_2(self):
         stderr = io.StringIO()

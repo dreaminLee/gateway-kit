@@ -1,0 +1,16 @@
+name: {{SLUG}}
+
+services:
+  {{SLUG}}:
+    image: "replace-me:latest"
+    restart: unless-stopped
+    # env_file: [".env"]
+    networks:
+      - gateway
+    # ports:
+    #   - "3000:3000"
+
+networks:
+  gateway:
+    external: true
+    name: gateway

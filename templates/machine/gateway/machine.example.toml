@@ -1,0 +1,14 @@
+schema = 1
+
+[machine]
+label     = ""            # 留空 = 运行时推导；建议显式写
+engine    = "caddy"       # v1 固定 caddy
+l4_engine = "none"        # none | nginx
+tls       = "off"         # v1 只支持 off
+mdns      = "auto"        # auto | per-name | wildcard | off
+http_port = 80
+https_port = 443
+
+[nav]
+title = ""                # 留空 = "<label> 服务"
+logo  = ""                # 相对 gateway/www/

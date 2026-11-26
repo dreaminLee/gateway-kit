@@ -118,8 +118,10 @@ L4（仅启用的机器）
 ```
 gateway-kit/
 ├── bin/gateway                  # CLI 入口
+├── hooks/pre-commit             # 宿主未装 pre-commit 时的钩子
 ├── src/gateway_kit/
 │   ├── config.py                # 加载/合并 machine + services.d
+│   ├── scaffold.py              # init / new-service
 │   ├── validate.py
 │   ├── verify.py                # 本地/目标/远端探测
 │   ├── timer.py                 # 巡检定时器安装

@@ -1,0 +1,7 @@
+gateway/machine.local.toml
+gateway/generated/
+gateway/generated.prev/
+stacks/*/.env
+.env
+.DS_Store
+__pycache__/
