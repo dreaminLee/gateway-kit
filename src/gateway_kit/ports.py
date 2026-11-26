@@ -74,6 +74,15 @@ def parse_lsof_listen(text: str) -> set[int]:
     return ports
 
 
+def sync_lock(
+    lock: Mapping[str, int], service_ports: Mapping[str, int]
+) -> dict[str, int]:
+    """把解析后的 C 形态端口并入锁；保留已删除服务的条目。"""
+    merged = dict(lock)
+    merged.update(service_ports)
+    return merged
+
+
 def dump_lock(lock: Mapping[str, int]) -> str:
     lines = ["[ports]"]
     lines.extend(f"{slug} = {lock[slug]}" for slug in sorted(lock))

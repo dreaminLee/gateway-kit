@@ -1,17 +1,13 @@
-"""功能测试夹具：用字典拼 TOML、构造临时主机仓库、加载配置。"""
+"""测试夹具：用字典拼 TOML、构造临时主机仓库、加载配置。"""
 
 from __future__ import annotations
 
 import json
 import random
-from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-import pytest
-
 from gateway_kit.config import Config, load_config
-from gateway_kit.errors import GatewayError
 from gateway_kit.ports import SystemPorts
 
 SYSTEM = SystemPorts(ephemeral=(32768, 60999), listening=frozenset())
@@ -142,7 +138,7 @@ def write_host(
 
     if services:
         services_dir = root / "services.d"
-        services_dir.mkdir()
+        services_dir.mkdir(exist_ok=True)
         for name, data in services.items():
             (services_dir / f"{name}.toml").write_text(
                 toml_dumps(data), encoding="utf-8"
@@ -168,8 +164,3 @@ def load(
         system=system or SYSTEM,
         rng=rng,
     )
-
-
-def expect_error(host: Callable[..., Path], pattern: str, **kwargs: Any) -> None:
-    with pytest.raises(GatewayError, match=pattern):
-        load(host(**kwargs))

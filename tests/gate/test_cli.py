@@ -82,7 +82,7 @@ class CliTest(unittest.TestCase):
     def test_unimplemented_command_exits_2(self):
         stderr = io.StringIO()
         with contextlib.redirect_stderr(stderr):
-            code = main(["render"])
+            code = main(["up"])
         self.assertEqual(code, 2)
         self.assertIn("尚未实现", stderr.getvalue())
 

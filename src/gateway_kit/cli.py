@@ -10,6 +10,7 @@ from pathlib import Path
 from .config import load_config
 from .errors import GatewayError
 from .paths import KIT_ROOT, find_config_dir
+from .render.common import render_config
 from .version import read_commit, read_version
 
 
@@ -74,6 +75,15 @@ def run_gate_tests() -> None:
     print(f"门禁单测：{result.testsRun} 项通过")
 
 
+def _config_dir(args: argparse.Namespace) -> Path:
+    config_dir = find_config_dir(args.config_dir, Path.cwd())
+    if config_dir is None:
+        raise GatewayError(
+            "找不到 machine.toml；用 --config-dir 指定主机仓库的 gateway/ 目录"
+        )
+    return config_dir
+
+
 def cmd_check(args: argparse.Namespace) -> int:
     config_dir = find_config_dir(args.config_dir, Path.cwd())
     if config_dir is None and Path.cwd().resolve() != KIT_ROOT:
@@ -85,6 +95,10 @@ def cmd_check(args: argparse.Namespace) -> int:
     run_gate_tests()
 
     if config is not None:
+        assert config_dir is not None
+        result = render_config(config_dir, check=True, config=config)
+        if not result.consistent:
+            raise GatewayError("生成物与清单不一致；运行 gateway render")
         enabled = sum(1 for service in config.services if service.enabled)
         print(f"配置目录：{config_dir}")
         print(
@@ -95,6 +109,27 @@ def cmd_check(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_render(args: argparse.Namespace) -> int:
+    config_dir = _config_dir(args)
+    result = render_config(config_dir, check=args.check, diff=args.diff)
+
+    if args.check:
+        if result.consistent:
+            print("生成物一致")
+            return 0
+        return 1
+
+    if result.written:
+        print(f"已写入 {len(result.written)} 个生成物")
+    if result.removed:
+        print(f"已删除 {len(result.removed)} 个过期产物")
+    if result.lock_written:
+        print("已更新 ports.lock")
+    if not (result.written or result.removed or result.lock_written):
+        print("生成物无变化")
+    return 0
+
+
 def cmd_not_implemented(args: argparse.Namespace) -> int:
     print(f"gateway: 子命令 {args.command} 尚未实现", file=sys.stderr)
     return 2
@@ -102,7 +137,7 @@ def cmd_not_implemented(args: argparse.Namespace) -> int:
 
 COMMANDS = {
     "check": cmd_check,
-    "render": cmd_not_implemented,
+    "render": cmd_render,
     "up": cmd_not_implemented,
     "down": cmd_not_implemented,
     "verify": cmd_not_implemented,

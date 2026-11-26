@@ -5,8 +5,8 @@ import pytest
 from gateway_kit.config import label_from_hostname
 from gateway_kit.errors import GatewayError
 from gateway_kit.paths import KIT_ROOT
+from tests.functional.helpers import expect_error
 from tests.helpers import (
-    expect_error,
     load,
     local_toml,
     machine_toml,

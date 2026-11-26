@@ -1,3 +1,7 @@
 [ports]
+app = 8091
+coturn = 8090
+gitea = 8088
+hidden = 8092
 retired = 8093
 turn = 8089

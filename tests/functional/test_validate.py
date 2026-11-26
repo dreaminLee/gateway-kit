@@ -7,7 +7,8 @@ import pytest
 
 from gateway_kit.errors import GatewayError
 from gateway_kit.ports import SystemPorts, dump_lock
-from tests.helpers import expect_error, load, machine_toml, service_toml
+from tests.functional.helpers import expect_error
+from tests.helpers import load, machine_toml, service_toml
 
 
 def test_l4_requires_nginx(host):
