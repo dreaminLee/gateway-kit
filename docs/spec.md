@@ -281,7 +281,7 @@ enabled = true
 
 - `slug` 合法、唯一、与文件名一致；`upstream` 必含端口且不得是裸 IP；`to` 在带 `port_end` 的条目里只写主机名，其余条目必含端口。
 - `port` 可选；显式填写时必须唯一、1–65535，避开 `http_port`/`https_port`/22 与 WSL 临时端口段；省略时按 `ports.lock` 规则分配并沿用。
-- `l4` / `direct_ports` / C 形态端口的全部端口全局唯一；`l4` 带 `port_end` 时区间内每个端口都参与检查，且 `port_end` ≥ `port`。
+- `l4` / `direct_ports` / C 形态端口按协议（TCP/UDP）全局唯一；C 形态固定为 TCP，`direct_ports` 的每条按自己的 `proto` 参与。`l4` 带 `port_end` 时区间内每个端口都参与检查，且 `port_end` ≥ `port`。
 - `l4` 要求 `machine.l4_engine = "nginx"`；`l4_engine = "none"` 时提示改用 `direct_ports`。
 - 同一服务声明 `l4` 与 `direct_ports` 时校验报错；同一台机器的不同服务可分别选 `l4` 或 `direct_ports`，两种并存合法。
 - `l4_engine = "nginx"` 但没有 `l4` 条目：合法，不生成/不启动 nginx-l4。
