@@ -47,7 +47,8 @@ git -C gateway-kit fetch --tags
 git -C gateway-kit checkout vX.Y.Z
 git add gateway-kit
 git commit -m "chore(kit): 升级到 vX.Y.Z"
-./gateway/gateway render --check
+./gateway/gateway render
+./gateway/gateway check
 ./gateway/gateway up
 ```
 
