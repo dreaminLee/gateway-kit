@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from .urls import http_url
+
 if TYPE_CHECKING:
     from ..config import Config
 
@@ -17,12 +19,12 @@ def render_summary(config: Config, header: str) -> str:
         header,
         "",
         f"machine: {label}",
-        f"gateway: {_url(f'{label}.local', http_port)}/",
+        f"gateway: {http_url(f'{label}.local', http_port)}",
     ]
     if machine.lan_ip is not None:
-        lines.append(f"lan: {_url(machine.lan_ip, http_port)}/")
+        lines.append(f"lan: {http_url(machine.lan_ip, http_port)}")
     if machine.vpn_ip is not None:
-        lines.append(f"vpn: {_url(machine.vpn_ip, http_port)}/")
+        lines.append(f"vpn: {http_url(machine.vpn_ip, http_port)}")
 
     enabled = [service for service in config.services if service.enabled]
     if not enabled:
@@ -33,16 +35,11 @@ def render_summary(config: Config, header: str) -> str:
     for service in enabled:
         port = config.service_ports[service.slug]
         lines.append(f"{service.slug}:")
-        lines.append(f"  A: {_url(f'{service.slug}.{label}.local', http_port)}/")
-        lines.append(f"  B: {_url(f'{service.slug}-{label}.local', http_port)}/")
+        lines.append(f"  A: {http_url(f'{service.slug}.{label}.local', http_port)}")
+        lines.append(f"  B: {http_url(f'{service.slug}-{label}.local', http_port)}")
         c_host = machine.lan_ip or f"{label}.local"
-        lines.append(f"  C: {_url(c_host, port)}/")
+        lines.append(f"  C: {http_url(c_host, port)}")
         if machine.vpn_ip is not None:
-            lines.append(f"  C(vpn): {_url(machine.vpn_ip, port)}/")
+            lines.append(f"  C(vpn): {http_url(machine.vpn_ip, port)}")
 
     return "\n".join(lines) + "\n"
-
-
-def _url(host: str, port: int) -> str:
-    suffix = "" if port == 80 else f":{port}"
-    return f"http://{host}{suffix}"

@@ -124,6 +124,7 @@ gateway-kit/
 │   ├── render/
 │   │   ├── common.py             # 产物模型、比对、落盘、单代快照
 │   │   ├── summary.py
+│   │   ├── urls.py
 │   │   ├── caddy_l7.py
 │   │   ├── nginx_l4.py
 │   │   ├── nav.py
@@ -564,7 +565,7 @@ networks:
 
 - 页面暴露服务清单给同网段；`nav = false` 只隐藏卡片，路由照常可访问。
 - 敏感服务应只开 VPN，或依赖服务自身鉴权。
-- `services.json` 只含名称、描述、图标、入口、端口、更新时间，不含密钥。
+- `services.json` 只含 slug、名称、描述、图标、入口、端口、更新时间与 `nav`，不含密钥。`nav = false` 的服务仍在清单中并标为 false，页面只渲染卡片值为 true 的条目。
 
 ### 7.6 视觉规范
 

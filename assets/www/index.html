@@ -1,0 +1,318 @@
+{{HEADER}}
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}</title>
+<script>
+(function () {
+  try {
+    var stored = localStorage.getItem("gateway-nav-theme");
+    var initial = stored || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    document.documentElement.dataset.theme = initial;
+  } catch (error) {
+    document.documentElement.dataset.theme = "light";
+  }
+})();
+</script>
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --card: #ffffff;
+    --fg: #171a21;
+    --muted: #5b6472;
+    --faint: #8b93a3;
+    --line: #e5e8ef;
+    --chip: #eef1f6;
+    --accent: #2f6feb;
+    --ok: #1f9d55;
+    --bad: #d64545;
+    --idle: #a8b0bf;
+    --shadow: 0 1px 2px rgba(16, 24, 40, .04), 0 8px 24px -12px rgba(16, 24, 40, .12);
+  }
+  html[data-theme="dark"] {
+    --bg: #0e1116;
+    --card: #161a21;
+    --fg: #e7eaf0;
+    --muted: #98a1b0;
+    --faint: #6b7484;
+    --line: #232833;
+    --chip: #1f242e;
+    --accent: #6ea8ff;
+    --ok: #3fbf7f;
+    --bad: #ff6b6b;
+    --idle: #5b6472;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .4);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  [hidden] { display: none !important; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 20px 56px; }
+
+  header {
+    position: sticky; top: 0; z-index: 10;
+    background: color-mix(in srgb, var(--bg) 88%, transparent);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line);
+  }
+  .head {
+    max-width: 1120px; margin: 0 auto; padding: 15px 20px 13px;
+    display: flex; gap: 12px; align-items: center; flex-wrap: wrap;
+  }
+  .logo {
+    width: 34px; height: 34px; flex: 0 0 34px; border-radius: 9px;
+    display: grid; place-items: center; overflow: hidden;
+    color: var(--muted); background: var(--chip);
+  }
+  .logo img { width: 100%; height: 100%; object-fit: contain; }
+  .logo svg { width: 19px; height: 19px; }
+  h1 { font-size: 20px; margin: 0; letter-spacing: .2px; }
+  .grow { flex: 1 1 auto; min-width: 0; }
+
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; background: var(--card); }
+  .seg button { border: 0; border-radius: 0; background: transparent; padding: 6px 10px; font-size: 13px; color: var(--muted); }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button[aria-pressed="true"] { background: var(--chip); color: var(--fg); font-weight: 600; }
+
+  .search { display: flex; align-items: center; gap: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; min-width: 200px; }
+  .search input { border: 0; background: transparent; color: var(--fg); outline: none; width: 100%; font: inherit; }
+  .search input::placeholder { color: var(--faint); }
+
+  button { font: inherit; color: var(--fg); background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 6px 11px; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  .sort { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+  .sel { position: relative; display: inline-flex; align-items: center; }
+  .sel select { appearance: none; -webkit-appearance: none; padding-right: 30px; }
+  .sel::after {
+    content: ""; position: absolute; right: 12px; top: 50%; width: 6px; height: 6px;
+    border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted);
+    transform: translateY(-70%) rotate(45deg); pointer-events: none;
+  }
+  select { font: inherit; font-size: 13px; color: var(--fg); background: var(--card); border: 1px solid var(--line); border-radius: 9px; padding: 6px 8px; }
+  button:focus-visible, select:focus-visible, input:focus-visible, .entry:focus-visible {
+    outline: 2px solid var(--accent); outline-offset: 2px;
+  }
+
+  .notice { margin: 18px 0 0; padding: 11px 14px; border-radius: 10px; background: var(--chip); color: var(--muted); font-size: 13px; border: 1px dashed var(--line); }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr)); gap: 14px; margin-top: 18px; }
+  .card {
+    min-width: 0; background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+    padding: 15px 15px 13px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 11px;
+  }
+  .card-top { display: flex; gap: 11px; align-items: flex-start; }
+  .icon {
+    width: 34px; height: 34px; flex: 0 0 34px; border-radius: 9px;
+    display: grid; place-items: center; font-size: 19px; background: var(--chip);
+  }
+  .icon svg { width: 18px; height: 18px; }
+  .name { font-size: 16px; font-weight: 650; letter-spacing: .1px; }
+  .desc { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .meta { color: var(--faint); font-size: 12px; margin-top: 3px; }
+  .status { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--idle); }
+  .status[data-state="ok"] .dot { background: var(--ok); }
+  .status[data-state="bad"] .dot { background: var(--bad); }
+
+  .entry {
+    display: flex; align-items: center; gap: 9px; min-width: 0; width: 100%;
+    text-decoration: none; color: var(--fg); background: var(--chip);
+    border: 1px solid var(--line); border-radius: 9px; padding: 8px 9px;
+  }
+  .entry:hover, .entry:focus-visible { border-color: var(--accent); outline: none; }
+  .entry::after { content: "↗"; margin-left: auto; color: var(--faint); font-size: 12px; }
+  .chip {
+    flex: 0 0 auto; font: 11px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: var(--muted); background: var(--card); border: 1px solid var(--line);
+    border-radius: 5px; padding: 3px 5px;
+  }
+  .url {
+    min-width: 0; font: 12.5px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+
+  footer { margin-top: 40px; color: var(--faint); font-size: 12px; }
+
+  @media (max-width: 640px) {
+    .grid { grid-template-columns: 1fr; }
+    h1 { font-size: 18px; }
+    .search { order: 4; width: 100%; min-width: 0; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .card { transition: border-color .15s ease; }
+    .card:hover { border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); }
+  }
+</style>
+{{CUSTOM_CSS}}
+</head>
+<body>
+
+<header>
+  <div class="head">
+    <div class="logo" aria-hidden="true">{{LOGO}}</div>
+    <h1 id="title">{{TITLE}}</h1>
+    <div class="grow"></div>
+
+    <div class="seg" role="group" aria-label="主题">
+      <button id="theme-light" type="button" aria-pressed="true">浅色</button>
+      <button id="theme-dark" type="button" aria-pressed="false">深色</button>
+    </div>
+
+    <label class="search">
+      <span aria-hidden="true">⌕</span>
+      <input id="q" type="search" placeholder="搜索服务、描述" aria-label="搜索服务">
+    </label>
+
+    <label class="sort">
+      <span>排序</span>
+      <span class="sel"><select id="sort" aria-label="排序">
+        <option value="name">名称</option>
+        <option value="updated">最近更新</option>
+      </select></span>
+    </label>
+  </div>
+</header>
+
+<div class="wrap">
+  <main class="grid" id="cards">
+{{CARDS}}
+  </main>
+
+  {{EMPTY}}
+  <p class="notice" id="nomatch" hidden>没有匹配的服务。</p>
+
+  <footer>gateway-kit · 本页只列本机服务</footer>
+</div>
+
+<script type="application/json" id="services">{{SERVICES_JSON}}</script>
+<script>
+(function () {
+  var root = document.documentElement;
+  var cards = Array.prototype.slice.call(document.querySelectorAll(".card"));
+  var grid = document.getElementById("cards");
+  var query = document.getElementById("q");
+  var sort = document.getElementById("sort");
+  var nomatch = document.getElementById("nomatch");
+  var light = document.getElementById("theme-light");
+  var dark = document.getElementById("theme-dark");
+  var IPV4 = /^\d{1,3}(?:\.\d{1,3}){3}$/;
+  var host = location.hostname;
+  var ipMode = IPV4.test(host) || host.indexOf(":") !== -1;
+  var https = location.protocol === "https:";
+
+  function setTheme(name, persist) {
+    root.dataset.theme = name;
+    light.setAttribute("aria-pressed", String(name === "light"));
+    dark.setAttribute("aria-pressed", String(name === "dark"));
+    if (persist) {
+      try { localStorage.setItem("gateway-nav-theme", name); } catch (error) {}
+    }
+  }
+  light.addEventListener("click", function () { setTheme("light", true); });
+  dark.addEventListener("click", function () { setTheme("dark", true); });
+  setTheme(root.dataset.theme === "dark" ? "dark" : "light", false);
+
+  function urlHost(value) {
+    if (value.indexOf(":") !== -1 && value.charAt(0) !== "[") { return "[" + value + "]"; }
+    return value;
+  }
+  function httpUrl(name, port) {
+    return "http://" + urlHost(name) + (port === 80 ? "" : ":" + port) + "/";
+  }
+  function probeUrl(link, port) {
+    var parsed = new URL(link, location.href);
+    return httpUrl(parsed.hostname, port);
+  }
+  function probe(url) {
+    return new Promise(function (resolve) {
+      var controller = new AbortController();
+      var timer = setTimeout(function () { controller.abort(); }, 1500);
+      fetch(url, { mode: "no-cors", cache: "no-store", signal: controller.signal })
+        .then(function () { clearTimeout(timer); resolve(true); },
+              function () { clearTimeout(timer); resolve(false); });
+    });
+  }
+  function setStatus(card, state, text) {
+    card.querySelector(".status").dataset.state = state;
+    card.querySelector(".status-text").textContent = text;
+  }
+  function showEntry(card, candidate, url) {
+    Array.prototype.forEach.call(card.querySelectorAll(".entry"), function (entry) {
+      var selected = entry.dataset.candidate === candidate;
+      entry.hidden = !selected;
+      if (selected && url) {
+        entry.href = url;
+        entry.querySelector(".url").textContent = url.replace(/^https?:\/\//, "");
+      }
+    });
+  }
+  function handle(card) {
+    var port = Number(card.dataset.port);
+    if (ipMode) {
+      var current = httpUrl(host, port);
+      showEntry(card, "c", current);
+      if (https) { setStatus(card, "idle", "未探测"); return; }
+      probe(current).then(function (ok) {
+        setStatus(card, ok ? "ok" : "bad", ok ? "可达" : "不可达");
+      });
+      return;
+    }
+    if (https) {
+      showEntry(card, "b");
+      setStatus(card, "idle", "未探测");
+      return;
+    }
+    Promise.all([
+      probe(probeUrl(card.dataset.a, port)),
+      probe(probeUrl(card.dataset.b, port))
+    ]).then(function (results) {
+      if (results[0] && !results[1]) {
+        showEntry(card, "a");
+        setStatus(card, "ok", "可达");
+      } else {
+        showEntry(card, "b");
+        setStatus(card, results[1] ? "ok" : "bad", results[1] ? "可达" : "不可达");
+      }
+    });
+  }
+  cards.forEach(handle);
+
+  function filterCards() {
+    var term = query.value.trim().toLowerCase();
+    var visible = 0;
+    cards.forEach(function (card) {
+      var text = (card.dataset.slug + " " +
+        card.querySelector(".name").textContent + " " +
+        card.querySelector(".desc").textContent).toLowerCase();
+      var match = !term || text.indexOf(term) !== -1;
+      card.hidden = !match;
+      if (match) { visible += 1; }
+    });
+    nomatch.hidden = !(cards.length && !visible);
+  }
+  query.addEventListener("input", filterCards);
+
+  function sortCards() {
+    var mode = sort.value;
+    var ordered = cards.slice();
+    ordered.sort(function (left, right) {
+      if (mode === "updated") {
+        var byDate = (right.dataset.updated || "").localeCompare(left.dataset.updated || "");
+        if (byDate !== 0) { return byDate; }
+      }
+      return left.dataset.slug.localeCompare(right.dataset.slug);
+    });
+    ordered.forEach(function (card) { grid.appendChild(card); });
+  }
+  sort.addEventListener("change", sortCards);
+})();
+</script>
+</body>
+</html>
