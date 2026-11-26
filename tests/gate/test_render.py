@@ -66,6 +66,7 @@ class RenderGateTest(unittest.TestCase):
                 "www/services.json",
                 "firewall.ps1",
                 "firewall.expected.txt",
+                "mdns/names.txt",
             },
         )
         self.assertTrue(result.lock_written)

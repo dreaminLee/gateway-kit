@@ -138,7 +138,8 @@ gateway-kit/
 │   └── service/                 # 新服务骨架
 ├── assets/
 │   ├── www/                     # 导航页模板与静态资源
-│   └── compose/                 # 基础片段（如需要）
+│   ├── compose/                 # 基础片段（如需要）
+│   └── units/                   # systemd user unit 与 LaunchAgent 模板
 ├── scripts/
 │   ├── dev-check.sh
 │   ├── install-mdns-macos.sh
@@ -209,7 +210,7 @@ gateway up
 
 ### 4.5 CLI 子命令
 
-除 `check` 外的子命令：`render [--check] [--diff]`、`up`、`down`、`verify [--target <IP>] [--external <ssh-host>]`、`mdns serve`、`init`、`new-service <slug>`、`timer install`。`init` 在主机仓库根按 `templates/machine/` 生成骨架，已存在的文件不覆盖；`new-service` 按 `templates/service/` 生成清单与栈骨架；`timer install` 安装巡检定时器。退出码：0 通过，1 校验或探测失败，2 用法错误或配置缺失。`--config-dir <dir>` 由主机包装脚本传入，指向主机仓库的 `gateway/`，其余参数原样透传。
+除 `check` 外的子命令：`render [--check] [--diff]`、`up`、`down`、`verify [--target <IP>] [--external <ssh-host>]`、`mdns serve [--ipv6]`、`init`、`new-service <slug>`、`timer install`。`init` 在主机仓库根按 `templates/machine/` 生成骨架，已存在的文件不覆盖；`new-service` 按 `templates/service/` 生成清单与栈骨架；`timer install` 安装巡检定时器。退出码：0 通过，1 校验或探测失败，2 用法错误或配置缺失。`--config-dir <dir>` 由主机包装脚本传入，指向主机仓库的 `gateway/`，其余参数原样透传。
 
 ## 5. 配置
 

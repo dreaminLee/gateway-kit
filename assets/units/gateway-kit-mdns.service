@@ -1,0 +1,13 @@
+[Unit]
+Description=gateway-kit mDNS responder
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/bin/bash "@GATEWAY_WRAPPER@" mdns serve
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

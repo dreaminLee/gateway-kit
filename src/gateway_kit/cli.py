@@ -48,7 +48,12 @@ def build_parser() -> argparse.ArgumentParser:
     mdns_commands = mdns.add_subparsers(
         dest="mdns_command", required=True, metavar="操作"
     )
-    mdns_commands.add_parser("serve", help="启动发布器")
+    mdns_serve = mdns_commands.add_parser("serve", help="启动发布器")
+    mdns_serve.add_argument(
+        "--ipv6",
+        action="store_true",
+        help="通配应答器同时发布全局 IPv6 AAAA 记录",
+    )
 
     commands.add_parser("init", help="生成主机仓库骨架")
 
@@ -168,6 +173,18 @@ def cmd_down(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_mdns(args: argparse.Namespace) -> int:
+    if args.mdns_command != "serve":
+        print(f"gateway: mdns {args.mdns_command} 尚未实现", file=sys.stderr)
+        return 2
+    config_dir = _config_dir(args)
+    config = load_config(config_dir)
+    from .mdns import serve
+
+    serve(config, ipv6=args.ipv6)
+    return 0
+
+
 def cmd_not_implemented(args: argparse.Namespace) -> int:
     print(f"gateway: 子命令 {args.command} 尚未实现", file=sys.stderr)
     return 2
@@ -179,7 +196,7 @@ COMMANDS = {
     "up": cmd_up,
     "down": cmd_down,
     "verify": cmd_not_implemented,
-    "mdns": cmd_not_implemented,
+    "mdns": cmd_mdns,
     "init": cmd_not_implemented,
     "new-service": cmd_not_implemented,
     "timer": cmd_not_implemented,

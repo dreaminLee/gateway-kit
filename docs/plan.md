@@ -65,7 +65,7 @@
 
 ### P7 mDNS
 
-- 工作：名字清单生成；发布器的逐名注册与通配应答两种实现、模式映射；安装脚本；systemd user unit 与 LaunchAgent 模板；网卡变化后重注册。
+- 工作：名字清单生成；发布器的逐名注册与通配应答两种实现、模式切换；AAAA 前缀探测与 NODATA；安装脚本；systemd user unit 与 LaunchAgent 模板；网卡变化后重注册。
 - 出口：单测构造查询并解析应答、覆盖 AAAA 的 NODATA；macOS 本机注册后系统工具能解析；跨设备解析留到 P10。
 
 ### P8 verify 与巡检

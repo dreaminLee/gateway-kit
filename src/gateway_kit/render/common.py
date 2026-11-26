@@ -20,6 +20,7 @@ from ..version import read_commit, read_version
 from .caddy_l7 import render_caddyfile, render_service_site
 from .compose import render_compose
 from .firewall import render_firewall_expected, render_firewall_ps1
+from .mdns import render_mdns_names
 from .nav import render_nav_files, service_updated_dates
 from .nginx_l4 import (
     l4_services,
@@ -88,6 +89,7 @@ def build_plan(
             "firewall.expected.txt", render_firewall_expected(config)
         ),
         "firewall.ps1": _product("firewall.ps1", render_firewall_ps1(config, header)),
+        "mdns/names.txt": _product("mdns/names.txt", render_mdns_names(config)),
     }
     for service in config.services:
         if not service.enabled:
