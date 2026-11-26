@@ -22,3 +22,4 @@ uv pip install --python "$venv/bin/python" --quiet -r "$root/requirements-dev.tx
 "$venv/bin/mypy"
 "$venv/bin/basedpyright"
 "$venv/bin/pytest"
+PYTHONPATH="$root/src" "$venv/bin/python" -m unittest discover -s tests/gate -t .

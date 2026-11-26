@@ -30,7 +30,7 @@
 ### P0 脚手架与命令契约
 
 - 工作：`bin/gateway` 解析自身目录后执行 `python3 -m gateway_kit.cli` 并透传参数；`gateway_kit` 包与 `render` 子包骨架；`VERSION`；退出码约定；版本串支持环境变量覆盖，供快照固定。
-- 出口：`bin/gateway --version` 有输出；空主机目录下 `check` 报缺少清单并返回非 0；仓库根 `python3 -m unittest discover` 可跑；`bin/gateway` 可执行后 pre-commit 真实调用门禁。
+- 出口：`bin/gateway --version` 有输出；空主机目录下 `check` 报缺少清单并返回非 0；`python3 -m unittest discover -s tests/gate -t .` 可跑；`bin/gateway` 可执行后 pre-commit 真实调用门禁。
 
 ### P1 配置层
 
@@ -40,7 +40,7 @@
 
 ### P2 渲染框架
 
-- 工作：产物模型、首行标记、按文件类型的行尾、内存比对、只写变化文件、单代快照与回滚、`--check`/`--diff`、门禁组合；快照测试夹具。
+- 工作：产物模型、首行标记、按文件类型的行尾、内存比对、只写变化文件、单代快照与回滚、`--check`/`--diff`、门禁组合；渲染器功能测试放 `tests/functional`（pytest），门禁快照放 `tests/gate`（unittest）。
 - 出口：连续两次渲染第二次零写入；手改产物后门禁失败并能定位文件；上一版整目录可回滚；固定版本串后快照稳定。
 
 ### P3 L7 与起停
@@ -70,7 +70,7 @@
 
 ### P8 verify 与巡检
 
-- 工作：`verify` 的本地、指定目标、远端观测三种探测；带观测点的表格与最差项聚合；mDNS 检查的双平台实现；`report.txt`；定时器安装；按规格要求的覆盖项补齐快照与单测。
+- 工作：`verify` 的本地、指定目标、远端观测三种探测；带观测点的表格与最差项聚合；mDNS 检查的双平台实现；`report.txt`；定时器安装；按规格要求的覆盖项补齐 gate 快照与 functional 功能测试。
 - 出口：运行中的 fixture 网关全绿；停上游、错 Host、关端口各产生规格规定的判定；远端观测结果与本地一致；定时任务失败时非 0 退出。
 
 ### P9 模板与发布

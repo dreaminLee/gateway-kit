@@ -62,16 +62,16 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def run_kit_tests() -> None:
-    """在进程内跑 stdlib 单测；测试目录随 kit 走，与配置目录无关。"""
-    tests_dir = KIT_ROOT / "tests"
+def run_gate_tests() -> None:
+    """只跑 tests/gate 下的标准库单测；功能测试用 pytest，不进入宿主门禁。"""
+    tests_dir = KIT_ROOT / "tests" / "gate"
     suite = unittest.TestLoader().discover(str(tests_dir), top_level_dir=str(KIT_ROOT))
     result = unittest.TextTestRunner(verbosity=1).run(suite)
     if result.testsRun == 0:
-        raise GatewayError(f"未发现测试：{tests_dir}")
+        raise GatewayError(f"未发现门禁单测：{tests_dir}")
     if not result.wasSuccessful():
-        raise GatewayError("kit 自检失败")
-    print(f"kit 自检：{result.testsRun} 项通过")
+        raise GatewayError("门禁单测失败")
+    print(f"门禁单测：{result.testsRun} 项通过")
 
 
 def cmd_check(args: argparse.Namespace) -> int:
@@ -82,7 +82,7 @@ def cmd_check(args: argparse.Namespace) -> int:
         )
 
     config = load_config(config_dir) if config_dir is not None else None
-    run_kit_tests()
+    run_gate_tests()
 
     if config is not None:
         enabled = sum(1 for service in config.services if service.enabled)

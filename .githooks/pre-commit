@@ -1,6 +1,8 @@
 #!/bin/sh
 set -e
 root=$(git rev-parse --show-toplevel)
-if [ -x "$root/bin/gateway" ]; then
+if [ -x "$root/.venv/bin/pytest" ] && [ -x "$root/scripts/dev-check.sh" ]; then
+  "$root/scripts/dev-check.sh"
+elif [ -x "$root/bin/gateway" ]; then
   "$root/bin/gateway" check
 fi

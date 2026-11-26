@@ -1,4 +1,4 @@
-"""测试包：把 src 加入导入路径，支持直接运行 unittest discover。"""
+"""测试包：把 src 加入导入路径。"""
 
 import sys
 from pathlib import Path

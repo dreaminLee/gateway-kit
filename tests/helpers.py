@@ -1,15 +1,16 @@
-"""测试夹具：用字典拼 TOML、构造临时主机仓库、加载配置。"""
+"""功能测试夹具：用字典拼 TOML、构造临时主机仓库、加载配置。"""
 
 from __future__ import annotations
 
 import json
-import tempfile
-import unittest
-from contextlib import contextmanager
+import random
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from gateway_kit.config import load_config
+import pytest
+
+from gateway_kit.config import Config, load_config
 from gateway_kit.errors import GatewayError
 from gateway_kit.ports import SystemPorts
 
@@ -154,31 +155,21 @@ def write_host(
     return root
 
 
-class HostTestCase(unittest.TestCase):
-    system = SYSTEM
+def load(
+    root: Path,
+    *,
+    allocate: bool = False,
+    system: SystemPorts | None = None,
+    rng: random.Random | None = None,
+) -> Config:
+    return load_config(
+        root,
+        allocate=allocate,
+        system=system or SYSTEM,
+        rng=rng,
+    )
 
-    @contextmanager
-    def host(self, **kwargs: Any):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp) / "gateway"
-            write_host(root, **kwargs)
-            yield root
 
-    def load(
-        self,
-        root: Path,
-        *,
-        allocate: bool = False,
-        system: SystemPorts | None = None,
-        rng: Any = None,
-    ):
-        return load_config(
-            root,
-            allocate=allocate,
-            system=system or self.system,
-            rng=rng,
-        )
-
-    def assert_load_error(self, pattern: str, **kwargs: Any) -> None:
-        with self.host(**kwargs) as root, self.assertRaisesRegex(GatewayError, pattern):
-            self.load(root)
+def expect_error(host: Callable[..., Path], pattern: str, **kwargs: Any) -> None:
+    with pytest.raises(GatewayError, match=pattern):
+        load(host(**kwargs))

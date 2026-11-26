@@ -142,7 +142,8 @@ gateway-kit/
 │   └── install-mdns-linux.sh
 ├── tests/
 │   ├── fixtures/
-│   └── test_*.py
+│   ├── functional/                # pytest 工具功能测试
+│   └── gate/                      # unittest 门禁单测
 ├── docs/
 │   ├── spec.md                    # 本规格
 │   └── nav-demo.html              # 导航页预览（mock）
@@ -194,11 +195,11 @@ gateway up
 
 ### 4.4 门禁与巡检
 
-唯一门禁命令是 `gateway check`：schema 校验 + 渲染快照断言（标准库 `unittest`）+ `render --check` 的一致性比对。kit 运行与测试只依赖标准库，需 Python ≥ 3.11（`tomllib`）；不引入 Makefile 或运行时第三方依赖。开发期的静态检查用 ruff、mypy、basedpyright，本地测试可用 pytest；这些工具配置在仓库根的 `pyproject.toml`，版本在 `requirements-dev.txt`，由 `scripts/dev-check.sh` 用 uv 装到仓库内 `.venv`，不进入门禁，门禁测试仍由标准库 `unittest` 执行。
+唯一门禁命令是 `gateway check`：schema 校验 + 门禁单测（`tests/gate`，标准库 `unittest`）+ `render --check` 的一致性比对。kit 运行与宿主门禁只依赖标准库，需 Python ≥ 3.11（`tomllib`）；不引入 Makefile 或运行时第三方依赖。工具功能测试在 `tests/functional`，用 pytest 编写，与 ruff、mypy、basedpyright 一起由 `scripts/dev-check.sh` 在 kit 仓库执行；工具版本在 `requirements-dev.txt`，装到仓库内 `.venv`，不进入宿主门禁。
 
 触发点：
 
-- pre-commit 钩子：`repo: local`，`entry` 直接调 `gateway check`，与现有的 gitleaks、no-machine-paths 同一机制。
+- pre-commit 钩子：`repo: local`，`entry` 直接调 `gateway check`，与现有的 gitleaks、no-machine-paths 同一机制。kit 仓库自带的钩子在 `.venv` 存在时改为跑 `scripts/dev-check.sh`（功能测试 + 静态检查 + 门禁单测），否则只跑门禁单测。
 - 未装 pre-commit 的机器：`git config core.hooksPath gateway-kit/hooks`，钩子脚本只调 `gateway check`。
 - `gateway up` 前置执行 `check`，不通过就退出。
 - 巡检：systemd user timer（需 `enable-linger`）与 macOS LaunchAgent 定时跑 `gateway check` 与 `gateway verify`，结果写 `generated/report.txt` 与 journald，失败以非 0 退出。覆盖防火墙规则被清、mDNS 进程挂掉、上游改名这类无人提交也会发生的变化。
@@ -735,6 +736,6 @@ IPv6：
 
 - 仓库内无密钥、无真实 IP/家目录/机器名（kit 完全中性；主机仓库只留中性默认值）。
 - `gitleaks` 与机器值扫描在 pre-commit 通过。
-- kit 单测覆盖：slug 校验、端口冲突、同一服务 `l4`/`direct_ports` 互斥、Caddy/nginx 生成、
-  导航页数据、`--check` 幂等。
+- 工具功能测试（pytest）覆盖：slug 校验、端口冲突、同一服务 `l4`/`direct_ports` 互斥、
+  Caddy/nginx 生成、导航页数据；门禁单测（unittest）覆盖 CLI 契约与 `--check` 幂等。
 - 所有镜像固定 tag/digest；Caddy 与 nginx 均为官方镜像。
