@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# gateway-kit CLI 入口。主机仓库的薄包装用 --config-dir 指向自己的 gateway/ 目录。
+set -euo pipefail
+
+here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+kit_root=$(cd -- "$here/.." && pwd)
+
+export PYTHONPATH="$kit_root/src${PYTHONPATH:+:$PYTHONPATH}"
+exec python3 -m gateway_kit.cli "$@"

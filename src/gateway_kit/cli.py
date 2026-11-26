@@ -1,0 +1,120 @@
+"""命令行入口与子命令分发。"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+import unittest
+from pathlib import Path
+
+from .errors import GatewayError
+from .paths import KIT_ROOT, find_config_dir
+from .version import read_commit, read_version
+
+
+def build_parser() -> argparse.ArgumentParser:
+    version = f"gateway-kit {read_version()} {read_commit()}"
+    parser = argparse.ArgumentParser(
+        prog="gateway",
+        description="按主机仓库清单渲染并运行网关。",
+    )
+    parser.add_argument(
+        "--config-dir",
+        type=Path,
+        metavar="DIR",
+        help="机器配置所在目录（默认在当前目录或其 gateway/ 子目录查找）",
+    )
+    parser.add_argument("--version", action="version", version=version)
+
+    commands = parser.add_subparsers(dest="command", required=True, metavar="命令")
+
+    commands.add_parser("check", help="运行门禁检查")
+
+    render = commands.add_parser("render", help="渲染产物")
+    render.add_argument("--check", action="store_true", help="只比对生成物，不写盘")
+    render.add_argument("--diff", action="store_true", help="打印逐文件差异")
+
+    commands.add_parser("up", help="启动网关容器")
+    commands.add_parser("down", help="停止网关容器")
+
+    verify = commands.add_parser("verify", help="探测网关入口")
+    verify.add_argument("--target", metavar="IP", help="直接探测该地址")
+    verify.add_argument("--external", metavar="SSH_HOST", help="在远端主机上发起探测")
+
+    mdns = commands.add_parser("mdns", help="mDNS 发布器")
+    mdns_commands = mdns.add_subparsers(dest="mdns_command", required=True, metavar="操作")
+    mdns_commands.add_parser("serve", help="启动发布器")
+
+    commands.add_parser("init", help="生成主机仓库骨架")
+
+    new_service = commands.add_parser("new-service", help="生成服务骨架")
+    new_service.add_argument("slug", help="服务标识")
+
+    timer = commands.add_parser("timer", help="巡检定时器")
+    timer_commands = timer.add_subparsers(dest="timer_command", required=True, metavar="操作")
+    timer_commands.add_parser("install", help="安装定时器")
+
+    return parser
+
+
+def run_kit_tests() -> None:
+    """在进程内跑 stdlib 单测；测试目录随 kit 走，与配置目录无关。"""
+    tests_dir = KIT_ROOT / "tests"
+    suite = unittest.TestLoader().discover(str(tests_dir))
+    result = unittest.TextTestRunner(verbosity=1).run(suite)
+    if result.testsRun == 0:
+        raise GatewayError(f"未发现测试：{tests_dir}")
+    if not result.wasSuccessful():
+        raise GatewayError("kit 自检失败")
+    print(f"kit 自检：{result.testsRun} 项通过")
+
+
+def cmd_check(args: argparse.Namespace) -> int:
+    config_dir = find_config_dir(args.config_dir, Path.cwd())
+    if config_dir is None and Path.cwd().resolve() != KIT_ROOT:
+        raise GatewayError(
+            "找不到 machine.toml；用 --config-dir 指定主机仓库的 gateway/ 目录"
+        )
+
+    run_kit_tests()
+
+    if config_dir is not None:
+        print(f"配置目录：{config_dir}")
+    print("check 通过")
+    return 0
+
+
+def cmd_not_implemented(args: argparse.Namespace) -> int:
+    print(f"gateway: 子命令 {args.command} 尚未实现", file=sys.stderr)
+    return 2
+
+
+COMMANDS = {
+    "check": cmd_check,
+    "render": cmd_not_implemented,
+    "up": cmd_not_implemented,
+    "down": cmd_not_implemented,
+    "verify": cmd_not_implemented,
+    "mdns": cmd_not_implemented,
+    "init": cmd_not_implemented,
+    "new-service": cmd_not_implemented,
+    "timer": cmd_not_implemented,
+}
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    handler = COMMANDS.get(args.command)
+    if handler is None:
+        print(f"gateway: 未知子命令 {args.command}", file=sys.stderr)
+        return 2
+
+    try:
+        return handler(args)
+    except GatewayError as exc:
+        print(f"gateway: {exc}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

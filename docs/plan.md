@@ -30,7 +30,7 @@
 ### P0 脚手架与命令契约
 
 - 工作：`bin/gateway` 解析自身目录后执行 `python3 -m gateway_kit.cli` 并透传参数；`gateway_kit` 包与 `render` 子包骨架；`VERSION`；退出码约定；版本串支持环境变量覆盖，供快照固定。
-- 出口：`bin/gateway --version` 有输出；空主机目录下 `check` 报缺少清单并返回非 0；`python3 -m unittest discover -s tests` 可跑；`bin/gateway` 可执行后 pre-commit 真实调用门禁。
+- 出口：`bin/gateway --version` 有输出；空主机目录下 `check` 报缺少清单并返回非 0；仓库根 `python3 -m unittest discover` 可跑；`bin/gateway` 可执行后 pre-commit 真实调用门禁。
 
 ### P1 配置层
 
