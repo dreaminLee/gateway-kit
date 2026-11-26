@@ -42,6 +42,15 @@ def render_summary(config: Config, header: str) -> str:
         if machine.vpn_ip is not None:
             lines.append(f"  C(vpn): {http_url(machine.vpn_ip, port)}")
 
+    direct = [service for service in enabled if service.direct_ports]
+    if direct:
+        lines.extend(["", "direct:"])
+        for service in direct:
+            ports = ", ".join(
+                f"{entry.port}/{entry.proto}" for entry in service.direct_ports
+            )
+            lines.append(f"  {service.slug}: {ports}")
+
     l4_services = [service for service in enabled if service.l4]
     if l4_services:
         lines.extend(["", "l4:"])

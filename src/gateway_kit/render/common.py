@@ -19,6 +19,7 @@ from ..ports import SystemPorts, dump_lock, sync_lock
 from ..version import read_commit, read_version
 from .caddy_l7 import render_caddyfile, render_service_site
 from .compose import render_compose
+from .firewall import render_firewall_expected, render_firewall_ps1
 from .nav import render_nav_files, service_updated_dates
 from .nginx_l4 import (
     l4_services,
@@ -83,6 +84,10 @@ def build_plan(
             "caddy/Caddyfile", render_caddyfile(config, header)
         ),
         "compose.yaml": _product("compose.yaml", render_compose(config, header)),
+        "firewall.expected.txt": _product(
+            "firewall.expected.txt", render_firewall_expected(config)
+        ),
+        "firewall.ps1": _product("firewall.ps1", render_firewall_ps1(config, header)),
     }
     for service in config.services:
         if not service.enabled:

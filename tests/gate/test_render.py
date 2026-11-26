@@ -64,6 +64,8 @@ class RenderGateTest(unittest.TestCase):
                 "compose.yaml",
                 "www/index.html",
                 "www/services.json",
+                "firewall.ps1",
+                "firewall.expected.txt",
             },
         )
         self.assertTrue(result.lock_written)
