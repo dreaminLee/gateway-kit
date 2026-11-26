@@ -200,6 +200,10 @@ gateway up
 - `gateway up` 前置执行 `check`，不通过就退出。
 - 巡检：systemd user timer（需 `enable-linger`）与 macOS LaunchAgent 定时跑 `gateway check` 与 `gateway verify`，结果写 `generated/report.txt` 与 journald，失败以非 0 退出。覆盖防火墙规则被清、mDNS 进程挂掉、上游改名这类无人提交也会发生的变化。
 
+### 4.5 CLI 子命令
+
+除 `check` 外的子命令：`render [--check] [--diff]`、`up`、`down`、`verify [--target <IP>] [--external <ssh-host>]`、`mdns serve`、`init`、`new-service <slug>`、`timer install`。`init` 在主机仓库根按 `templates/machine/` 生成骨架，已存在的文件不覆盖；`new-service` 按 `templates/service/` 生成清单与栈骨架；`timer install` 安装巡检定时器。退出码：0 通过，1 校验或探测失败，2 用法错误或配置缺失。`--config-dir <dir>` 由主机包装脚本传入，指向主机仓库的 `gateway/`，其余参数原样透传。
+
 ## 5. 配置
 
 ### 5.1 `gateway/machine.toml`
@@ -298,6 +302,7 @@ jenkins = 8089
 - 清单里省略 `port` 时，先取锁文件里的值；锁里没有就从 8000–9999 中排除「锁已占用、显式 `port`、`http_port`/`https_port`/22、本机已监听」后随机取一个，写回锁文件并入库。
 - 分配只发生一次：服务增删不改已有条目的端口，链接因此保持稳定。
 - 服务删除后条目保留，端口不回收给别的服务；需要回收时手工删条目。
+- 分配与写回只发生在 `render`；`render --check` 只读，省略 `port` 且锁中无条目时报错并以非 0 退出，提示先运行 `render` 并提交锁文件。
 - 锁文件与清单冲突（同一端口被两个服务占用、锁里有已删除且要复用的条目）时校验报错。
 - 同一服务在不同机器上首次分配可能拿到不同端口；锁文件跟着各自的主机仓库走。
 
@@ -528,19 +533,19 @@ networks:
 
 - 图标、名称、描述、状态点。
 - 卡片不分组，平铺；`nav = false` 的卡片不渲染。
-- 排序两种：名称升序（默认，按 `slug` 比较，避免中英混排的排序歧义）、更新时间从新到旧。更新时间取该服务配置文件最后一次 git 提交时间，不在 git 仓库时用文件 mtime；渲染时写进页面数据，不在清单里手写。
-- 每张卡片只有一个链接，形态由访问方式与探测结果决定：
+- 排序两种：名称升序（默认，按 `slug` 比较，避免中英混排的排序歧义）、更新时间从新到旧。更新时间取该服务配置文件最后一次 git 提交时间，不在 git 仓库时用文件 mtime；渲染时写进页面数据，不在清单里手写。日期以 `YYYY-MM-DD` 写进页面数据与 `services.json`：取提交时间的日期部分，非 git 仓库取 mtime 的日期。
+- 卡片入口链接的形态由访问方式与探测结果决定；脚本执行后每张卡片只保留一条链接：
   - 从 `<label>.local` 打开 → 同时探测 `<slug>.<label>.local`（多段，芯片 A）与 `<slug>-<label>.local`（单段，芯片 B），取可达的那个；两个都可达取单段（Windows 只认单段），都不可达也取单段。
   - 从 `<LAN_IP>` / `<VPN_IP>` 打开 → 链接为 `<IP>:<port>`，芯片 C。
-- 探测与状态点共用一次结果：`fetch` + `no-cors` + 1.5 秒超时，链接可达为绿，否则为红。A/B 两个候选只有主机名不同，探测都打在服务的 `<port>` 上，比的是名字能否解析；每卡最多 2 个请求，全部指向本机网关。
-- 模板把候选地址写进卡片的 `data-*`，加载后选定一条并移除其余；无 JS 时固定显示单段（B）链接，IP 访问下的正确链接依赖 JS。
+- 入口链接选择与状态点共用同一次探测：可达为绿，否则为红。A/B 两个候选只有主机名不同，探测都打在服务的 `<port>` 上，比的是名字能否解析；每卡最多 2 个请求，全部指向本机网关。
+- 模板把候选地址写进卡片的 `data-*`，并渲染 A、B 两条链接；脚本按探测结果只保留一条。无 JS 时 A、B 两条都保留，由用户自选；IP 访问下脚本把链接改写为 `<IP>:<port>`，该形态在无 JS 时不出现。
 - 主题控件是两段式（浅色 / 深色），高亮当前项；默认浅色，`prefers-color-scheme` 只作首次默认值，选择写 `localStorage`。
 - 搜索框；键盘可达；移动端单列。
 - 无前端框架；原生 HTML/CSS/JS。若未来复杂度上升，再评估 Alpine.js（无构建）。
 
 ### 7.4 状态点
 
-- `fetch(url, { mode: 'no-cors', cache: 'no-store', signal })`，3 秒超时。
+- 探测用 `fetch(url, { mode: 'no-cors', cache: 'no-store', signal })`，1.5 秒超时；入口链接选择复用这次结果。
 - resolve = 绿（可达）；网络错误 = 红；未执行 = 灰。
 - resolve 说明端口能建立连接；`no-cors` 读不到响应码，502/401 也显示绿。卡片右上角的状态文字写「可达」，页面上不单列图例。
 - 页面以 HTTPS 打开时，对 HTTP 端口的探测会被 mixed content 拦截：
@@ -551,7 +556,7 @@ networks:
 
 - 页面暴露服务清单给同网段；`nav = false` 只隐藏卡片，路由照常可访问。
 - 敏感服务应只开 VPN，或依赖服务自身鉴权。
-- `services.json` 只含名称、描述、入口、端口，不含密钥。
+- `services.json` 只含名称、描述、图标、入口、端口、更新时间，不含密钥。
 
 ### 7.6 视觉规范
 
