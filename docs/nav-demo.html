@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>demo-host 服务</title>
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --card: #ffffff;
+    --fg: #171a21;
+    --muted: #5b6472;
+    --faint: #8b93a3;
+    --line: #e5e8ef;
+    --chip: #eef1f6;
+    --accent: #2f6feb;
+    --ok: #1f9d55;
+    --bad: #d64545;
+    --idle: #a8b0bf;
+    --shadow: 0 1px 2px rgba(16, 24, 40, .04), 0 8px 24px -12px rgba(16, 24, 40, .12);
+  }
+  html[data-theme="dark"] {
+    --bg: #0e1116;
+    --card: #161a21;
+    --fg: #e7eaf0;
+    --muted: #98a1b0;
+    --faint: #6b7484;
+    --line: #232833;
+    --chip: #1f242e;
+    --accent: #6ea8ff;
+    --ok: #3fbf7f;
+    --bad: #ff6b6b;
+    --idle: #5b6472;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .4);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 20px 56px; }
+
+  header {
+    position: sticky; top: 0; z-index: 10;
+    background: color-mix(in srgb, var(--bg) 88%, transparent);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line);
+  }
+  .head { max-width: 1120px; margin: 0 auto; padding: 15px 20px 13px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  h1 { font-size: 20px; margin: 0; letter-spacing: .2px; }
+  h1 code { font-size: 12px; font-weight: 500; color: var(--muted); background: var(--chip); padding: 2px 6px; border-radius: 6px; margin-left: 8px; }
+  .grow { flex: 1 1 auto; min-width: 0; }
+
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; background: var(--card); }
+  .seg button { border: 0; border-radius: 0; background: transparent; padding: 6px 10px; font-size: 13px; color: var(--muted); }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button[aria-pressed="true"] { background: var(--chip); color: var(--fg); font-weight: 600; }
+
+  .search { display: flex; align-items: center; gap: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; min-width: 200px; }
+  .search input { border: 0; background: transparent; color: var(--fg); outline: none; width: 100%; font: inherit; }
+  .search input::placeholder { color: var(--faint); }
+
+  button { font: inherit; color: var(--fg); background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 6px 11px; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  .sel { position: relative; display: inline-flex; align-items: center; }
+  .sel select { appearance: none; -webkit-appearance: none; padding-right: 30px; }
+  .sel::after {
+    content: ""; position: absolute; right: 12px; top: 50%; width: 6px; height: 6px;
+    border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted);
+    transform: translateY(-70%) rotate(45deg); pointer-events: none;
+  }
+  select { font: inherit; font-size: 13px; color: var(--fg); background: var(--card); border: 1px solid var(--line); border-radius: 9px; padding: 6px 8px; }
+  .demo { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+  .demo b { color: var(--fg); font-weight: 600; }
+
+  .notice { margin: 18px 0 0; padding: 11px 14px; border-radius: 10px; background: var(--chip); color: var(--muted); font-size: 13px; border: 1px dashed var(--line); }
+  .notice code { color: var(--fg); }
+
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr)); gap: 14px; margin-top: 18px; }
+
+  .card {
+    min-width: 0; background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+    padding: 15px 15px 13px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 11px;
+  }
+  .card-top { display: flex; gap: 11px; align-items: flex-start; }
+  .icon { width: 34px; height: 34px; flex: 0 0 34px; border-radius: 9px; display: grid; place-items: center; font-size: 19px; background: var(--chip); }
+  .name { font-size: 16px; font-weight: 650; letter-spacing: .1px; }
+  .desc { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .meta { color: var(--faint); font-size: 12px; margin-top: 3px; }
+  .status { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--idle); }
+  .dot.ok { background: var(--ok); }
+  .dot.bad { background: var(--bad); }
+
+  .entry {
+    display: flex; align-items: center; gap: 9px; min-width: 0; width: 100%;
+    text-decoration: none; color: var(--fg); background: var(--chip);
+    border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px;
+  }
+  .entry:hover, .entry:focus-visible { border-color: var(--accent); outline: none; }
+  .entry::after { content: "↗"; margin-left: auto; color: var(--faint); font-size: 12px; }
+  .url { min-width: 0; font: 12.5px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  footer { margin-top: 40px; color: var(--faint); font-size: 12px; }
+
+  @media (max-width: 640px) {
+    .grid { grid-template-columns: 1fr; }
+    h1 { font-size: 18px; }
+    .search { order: 4; width: 100%; min-width: 0; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .card { transition: border-color .15s ease; }
+    .card:hover { border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="head">
+    <h1 id="title">demo-host 服务 <code id="mode">主机名</code></h1>
+    <div class="grow"></div>
+
+    <div class="seg" role="group" aria-label="主题">
+      <button id="theme-light" type="button" aria-pressed="true">浅色</button>
+      <button id="theme-dark" type="button" aria-pressed="false">深色</button>
+    </div>
+
+    <label class="search">
+      <span aria-hidden="true">⌕</span>
+      <input id="q" type="search" placeholder="搜索服务、描述" aria-label="搜索服务">
+    </label>
+
+    <div class="demo">
+      mock 控制：<b>打开方式</b>
+      <div class="seg" role="group" aria-label="打开方式">
+        <button id="as-host" type="button" aria-pressed="true">主机名</button>
+        <button id="as-ip" type="button" aria-pressed="false">IP</button>
+      </div>
+      <b>mDNS 模拟</b>
+      <span class="sel"><select id="cap" aria-label="mDNS 可达模拟">
+        <option value="both">多段 + 单段可达</option>
+        <option value="multi">仅多段可达</option>
+        <option value="single">仅单段可达</option>
+        <option value="none">都不可达</option>
+      </select></span>
+      <b>排序</b>
+      <span class="sel"><select id="sort" aria-label="排序">
+        <option value="name">名称</option>
+        <option value="updated">最近更新</option>
+      </select></span>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="notice" id="notice" hidden>
+    当前用 IP 访问：卡片只给出 IP + 端口形式的链接。
+  </div>
+
+  <main class="grid" id="services"></main>
+
+  <footer>
+    mock 预览：数据为示例，入口与状态点均为模拟值。每张卡片只渲染一个链接；主机名打开时在 A/B 两个候选里选可达的那个，都可达取单段。排序：名称 / 最近更新。
+  </footer>
+</div>
+
+<script type="application/json" id="data">
+{
+  "schema": 1,
+  "label": "demo-host",
+  "hostname": "demo-host.local",
+  "http_port": 80,
+  "services": [
+    {"slug":"gitea","name":"Gitea","desc":"代码托管 · 单段与多段主机名","icon":"⌥","port":8088,"updated":"2026-03-02"},
+    {"slug":"jenkins","name":"Jenkins","desc":"持续集成 · agent 走 50000","icon":"◲","port":8089,"updated":"2025-12-18"},
+    {"slug":"turn","name":"TURN","desc":"WebRTC 中继 · TCP 3478","icon":"⇄","port":8090,"updated":"2026-01-07"},
+    {"slug":"jellyfin","name":"Jellyfin","desc":"媒体库 · 影音串流","icon":"▶","port":8092,"updated":"2025-11-02"},
+    {"slug":"qbittorrent","name":"qBittorrent","desc":"下载 · BT 走直连 6881","icon":"↓","port":8093,"updated":"2026-02-11"},
+    {"slug":"siyuan","name":"思源笔记","desc":"笔记 · 只接受 loopback 上游","icon":"✎","port":8094,"updated":"2026-03-20"},
+    {"slug":"neko","name":"neko","desc":"远程桌面 · 虚拟浏览器","icon":"◉","port":8095,"updated":"2025-10-05"},
+    {"slug":"dsh","name":"dsh","desc":"静态前端 + API 前缀","icon":"◈","port":8096,"updated":"2026-04-01"}
+  ]
+}
+</script>
+
+<script>
+(function () {
+  const data = JSON.parse(document.getElementById('data').textContent);
+  const params = new URLSearchParams(location.search);
+  const IPV4 = /^\d{1,3}(\.\d{1,3}){3}$/;
+  const detected = IPV4.test(location.hostname) ? 'ip' : 'host';
+
+  const state = {
+    mode: params.get('mode') === 'ip' ? 'ip' : params.get('mode') === 'host' ? 'host' : detected,
+    theme: params.get('theme') || localStorage.getItem('gateway-nav-theme') ||
+           (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'),
+    cap: params.get('cap') || 'both',
+    sort: params.get('sort') || 'name',
+    q: ''
+  };
+
+  function applyTheme(t, persist) {
+    state.theme = t;
+    document.documentElement.dataset.theme = t;
+    document.getElementById('theme-light').setAttribute('aria-pressed', String(t === 'light'));
+    document.getElementById('theme-dark').setAttribute('aria-pressed', String(t === 'dark'));
+    if (persist) localStorage.setItem('gateway-nav-theme', t);
+  }
+  document.getElementById('theme-light').addEventListener('click', () => applyTheme('light', true));
+  document.getElementById('theme-dark').addEventListener('click', () => applyTheme('dark', true));
+
+  function applyMode(m) {
+    state.mode = m;
+    document.getElementById('as-host').setAttribute('aria-pressed', String(m === 'host'));
+    document.getElementById('as-ip').setAttribute('aria-pressed', String(m === 'ip'));
+    render();
+  }
+  document.getElementById('as-host').addEventListener('click', () => applyMode('host'));
+  document.getElementById('as-ip').addEventListener('click', () => applyMode('ip'));
+
+  ['cap', 'sort'].forEach(function (id) {
+    document.getElementById(id).addEventListener('change', function (e) {
+      state[id] = e.target.value;
+      render();
+    });
+  });
+  document.getElementById('q').addEventListener('input', (e) => {
+    state.q = e.target.value.trim().toLowerCase();
+    render();
+  });
+
+  // 主机名形态：多段 <slug>.<label>.local，单段 <slug>-<label>.local
+  function candidates(s) {
+    const host = data.hostname;
+    const base = host.slice(0, host.indexOf('.'));
+    return {
+      a: 'http://' + s.slug + '.' + host + ':' + data.http_port,
+      b: 'http://' + s.slug + '-' + base + ':' + data.http_port,
+      c: 'http://192.0.2.10:' + s.port
+    };
+  }
+
+  // mock：按 cap 模拟两个候选的可达性；生产实现是各自 fetch no-cors 一次。
+  function reachable(s) {
+    const c = candidates(s);
+    if (state.cap === 'both') return { a: true, b: true };
+    if (state.cap === 'multi') return { a: true, b: false };
+    if (state.cap === 'single') return { a: false, b: true };
+    return { a: false, b: false };
+  }
+
+  // 选择规则：可达优先；都可达或都不可达时取单段（Windows 只认单段）。
+  function pick(s) {
+    const r = reachable(s);
+    if (r.a && !r.b) return { key: 'a', url: candidates(s).a, ok: true };
+    return { key: 'b', url: candidates(s).b, ok: r.b };
+  }
+
+  function card(s) {
+    const el = document.createElement('article');
+    el.className = 'card';
+    el.dataset.slug = s.slug;
+
+    let chosen;
+    if (state.mode === 'ip') {
+      const r = reachable(s);
+      chosen = { key: 'c', url: candidates(s).c, ok: r.b || r.a };
+    } else {
+      chosen = pick(s);
+    }
+
+    el.innerHTML =
+      '<div class="card-top">' +
+        '<div class="icon" aria-hidden="true">' + s.icon + '</div>' +
+        '<div>' +
+          '<div class="name">' + s.name + '</div>' +
+          '<div class="desc">' + s.desc + '</div>' +
+          '<div class="meta">更新 ' + s.updated + '</div>' +
+        '</div>' +
+        '<div class="status"><span class="dot ' + (chosen.ok ? 'ok' : 'bad') + '"></span><span>' + (chosen.ok ? '可达' : '不可达') + '</span></div>' +
+      '</div>' +
+      '<a class="entry" href="' + chosen.url + '">' +
+        '<span class="url">' + chosen.url.replace(/^https?:\/\//, '') + '</span>' +
+      '</a>';
+    return el;
+  }
+
+  function sortItems(list) {
+    const copy = list.slice();
+    if (state.sort === 'updated') copy.sort((a, b) => b.updated.localeCompare(a.updated));
+    else copy.sort((a, b) => a.slug.localeCompare(b.slug));
+    return copy;
+  }
+
+  function render() {
+    document.getElementById('title').querySelector('code').textContent = state.mode === 'ip' ? 'IP' : '主机名';
+    document.getElementById('notice').hidden = state.mode !== 'ip';
+
+    const list = sortItems(data.services.filter(function (s) {
+      return !state.q || (s.name + ' ' + s.desc + ' ' + s.slug).toLowerCase().indexOf(state.q) >= 0;
+    }));
+
+    const root = document.getElementById('services');
+    root.textContent = '';
+
+    if (!list.length) {
+      const p = document.createElement('p');
+      p.className = 'notice';
+      p.textContent = '没有匹配的服务。';
+      root.appendChild(p);
+      return;
+    }
+    list.forEach(function (s) { root.appendChild(card(s)); });
+  }
+
+  applyTheme(state.theme, false);
+  document.getElementById('sort').value = state.sort;
+  document.getElementById('cap').value = state.cap;
+  document.getElementById('as-host').setAttribute('aria-pressed', String(state.mode === 'host'));
+  document.getElementById('as-ip').setAttribute('aria-pressed', String(state.mode === 'ip'));
+  render();
+})();
+</script>
+</body>
+</html>
