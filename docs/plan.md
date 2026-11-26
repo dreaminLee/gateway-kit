@@ -46,7 +46,7 @@
 ### P3 L7 与起停
 
 - 工作：Caddy 生成（默认站点、A/B、C、静态与 API、头部改写、日志块）；compose 生成（固定镜像、端口、挂载、别名、健康检查）；`summary`；`up`/`down`。
-- 出口：渲染的 Caddyfile 经官方镜像 `caddy adapt` 通过；fixture 主机 up 后三种入口实测符合规格，上游停止时的返回码符合规格；重复 up 不重建容器。
+- 出口：渲染的 Caddyfile 经官方镜像 `caddy adapt` 通过；compose 经 `docker compose config` 通过；fixture 主机 up 后三种入口实测符合规格，上游停止时的返回码符合规格；重复 up 不重建容器。
 
 ### P4 导航页
 

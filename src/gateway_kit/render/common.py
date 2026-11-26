@@ -16,6 +16,8 @@ from ..config import Config, load_config
 from ..errors import GatewayError
 from ..ports import SystemPorts, dump_lock, sync_lock
 from ..version import read_commit, read_version
+from .caddy_l7 import render_caddyfile, render_service_site
+from .compose import render_compose
 from .summary import render_summary
 
 _CHANGE_LABEL = {"new": "新增", "modified": "修改", "extra": "多余"}
@@ -60,7 +62,18 @@ def html_header(version: str) -> str:
 
 def build_plan(config: Config, *, version: str, commit: str) -> dict[str, Product]:
     header = text_header(version, commit)
-    products = {"summary.txt": _product("summary.txt", render_summary(config, header))}
+    products = {
+        "summary.txt": _product("summary.txt", render_summary(config, header)),
+        "caddy/Caddyfile": _product(
+            "caddy/Caddyfile", render_caddyfile(config, header)
+        ),
+        "compose.yaml": _product("compose.yaml", render_compose(config, header)),
+    }
+    for service in config.services:
+        if not service.enabled:
+            continue
+        path = f"caddy/conf.d/{service.slug}.caddyfile"
+        products[path] = _product(path, render_service_site(config, service, header))
     _validate_plan(products)
     return products
 
@@ -119,6 +132,9 @@ def render_config(
 
     if lock_change is not None:
         _write_atomic(lock_path, lock_change.new or b"")
+
+    (generated / "caddy" / "conf.d").mkdir(parents=True, exist_ok=True)
+    (generated / "www").mkdir(parents=True, exist_ok=True)
 
     return RenderResult(
         written=tuple(written),

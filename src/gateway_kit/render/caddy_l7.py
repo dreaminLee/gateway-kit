@@ -1,0 +1,140 @@
+"""Caddyfile 生成：默认站点、A/B、C 与公共反代片段。"""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from ..config import Config, Service
+
+TAB = "\t"
+
+
+def render_caddyfile(config: Config, header: str) -> str:
+    machine = config.machine
+    nav_hosts = [f"{machine.label}.local"]
+    if machine.lan_ip is not None:
+        nav_hosts.append(machine.lan_ip)
+    if machine.vpn_ip is not None:
+        nav_hosts.append(machine.vpn_ip)
+
+    lines = [
+        header,
+        "{",
+        f"{TAB}auto_https off",
+        "}",
+        "",
+        f":{machine.http_port} {{",
+        f"{TAB}@nav host {' '.join(nav_hosts)}",
+        f"{TAB}handle /health {{",
+        f'{TAB}{TAB}respond "ok" 200',
+        f"{TAB}}}",
+        f"{TAB}handle @nav {{",
+        f"{TAB}{TAB}root * /srv",
+        f"{TAB}{TAB}try_files {{path}} /index.html",
+        f"{TAB}{TAB}file_server",
+        f"{TAB}}}",
+        f"{TAB}handle {{",
+        f'{TAB}{TAB}respond "unknown host" 404',
+        f"{TAB}}}",
+        "}",
+        "",
+        "import conf.d/*.caddyfile",
+    ]
+    return "\n".join(lines) + "\n"
+
+
+def render_service_site(config: Config, service: Service, header: str) -> str:
+    machine = config.machine
+    port = config.service_ports[service.slug]
+    primary = f"http://{service.slug}.{machine.label}.local:{machine.http_port}"
+    alternate = f"http://{service.slug}-{machine.label}.local:{machine.http_port}"
+    handler = [f"{TAB}{line}" for line in _handler(service)]
+
+    lines = [
+        header,
+        f"{primary}, {alternate} {{",
+        f"{TAB}log {{",
+        f"{TAB}{TAB}output stderr",
+        f"{TAB}}}",
+        *handler,
+        "}",
+        "",
+        f":{port} {{",
+        f"{TAB}log {{",
+        f"{TAB}{TAB}output stderr",
+        f"{TAB}}}",
+        *handler,
+        "}",
+    ]
+    return "\n".join(lines) + "\n"
+
+
+def _handler(service: Service) -> list[str]:
+    if service.root is not None:
+        return _static_handler(service)
+    return _proxy(service)
+
+
+def _static_handler(service: Service) -> list[str]:
+    if not service.api:
+        return [
+            f"root * /sites/{service.slug}",
+            "try_files {path} /index.html",
+            "file_server",
+        ]
+
+    matcher = " ".join(f"{prefix}*" for prefix in service.api)
+    api_proxy = [f"{TAB}{line}" for line in _api_proxy(service)]
+    lines = [
+        f"@api path {matcher}",
+        "handle @api {",
+        f"{TAB}request_body {{",
+        f"{TAB}{TAB}max_size 32MB",
+        f"{TAB}}}",
+        *api_proxy,
+        "}",
+        "handle {",
+        f"{TAB}root * /sites/{service.slug}",
+        f"{TAB}try_files {{path}} /index.html",
+        f"{TAB}file_server",
+        "}",
+    ]
+    return lines
+
+
+def _proxy(service: Service) -> list[str]:
+    lines = [f"reverse_proxy {service.upstream}"]
+    if service.rewrite_host is None:
+        return lines
+
+    lines[0] += " {"
+    lines.extend(
+        [
+            f"{TAB}header_up Host {service.rewrite_host}",
+            f'{TAB}header_up Origin "http://{service.rewrite_host}"',
+            f"{TAB}header_up Sec-Fetch-Site same-origin",
+            "}",
+        ]
+    )
+    return lines
+
+
+def _api_proxy(service: Service) -> list[str]:
+    lines = [
+        f"reverse_proxy {service.upstream} {{",
+        f"{TAB}flush_interval -1",
+        f"{TAB}transport http {{",
+        f"{TAB}{TAB}read_timeout 0",
+        f"{TAB}}}",
+    ]
+    if service.rewrite_host is not None:
+        lines.extend(
+            [
+                f"{TAB}header_up Host {service.rewrite_host}",
+                f'{TAB}header_up Origin "http://{service.rewrite_host}"',
+                f"{TAB}header_up Sec-Fetch-Site same-origin",
+            ]
+        )
+    lines.append("}")
+    return lines

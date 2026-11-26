@@ -203,7 +203,7 @@ gateway up
 
 - pre-commit 钩子：`repo: local`，`entry` 直接调 `gateway check`，与现有的 gitleaks、no-machine-paths 同一机制。kit 仓库自带的钩子在 `.venv` 存在时改为跑 `scripts/dev-check.sh`（功能测试 + 静态检查 + 门禁单测），否则只跑门禁单测。
 - 未装 pre-commit 的机器：`git config core.hooksPath gateway-kit/hooks`，钩子脚本只调 `gateway check`。
-- `gateway up` 前置执行 `check`，不通过就退出。
+- `gateway up` 先渲染，再执行 `check`，通过后才起停容器。
 - 巡检：systemd user timer（需 `enable-linger`）与 macOS LaunchAgent 定时跑 `gateway check` 与 `gateway verify`，结果写 `generated/report.txt` 与 journald，失败以非 0 退出。覆盖防火墙规则被清、mDNS 进程挂掉、上游改名这类无人提交也会发生的变化。
 
 ### 4.5 CLI 子命令
@@ -393,7 +393,7 @@ http://<slug>.<label>.local:<http_port>, http://<slug>-<label>.local:<http_port>
 
 - `log` 写三行块：`log { output stderr }` 单行形式会被 Caddyfile 解析器拒绝（`caddy adapt` 报 `Unexpected next token after '{' on same line`）。`http_port = 80` 时 `:<http_port>` 与省略端口等价。
 
-- 公共反代片段：
+- 公共反代片段，A/B 与 C 站点共用：
   - 普通：`reverse_proxy <upstream>`。
   - `rewrite_host`：`header_up Host` / `Origin` / `Sec-Fetch-Site same-origin`。
   - `root` + `api`：`request_body max_size 32MB`；`@api path <prefix>* ...` 反代并
@@ -496,8 +496,9 @@ networks:
     name: gateway
 ```
 
-- `up.sh` 跑 `docker compose -f generated/compose.yaml up -d --wait`；本次渲染改动了产物时追加 `--force-recreate`（`compose.yaml` 放在 `generated/`，挂载路径相对它解析，写作 `./caddy/Caddyfile`）。
+- `gateway up` 跑 `docker compose -f generated/compose.yaml up -d --wait`；本次渲染改动了产物时追加 `--force-recreate`（`compose.yaml` 放在 `generated/`，挂载路径相对它解析，写作 `./caddy/Caddyfile`）。
 - 多端口时 healthcheck 用生成的 `healthcheck.sh` 循环 `nc -z`，避免只检查第一个端口。
+- `root` 服务的宿主目录只读挂载到 `/sites/<slug>`；Caddyfile 的 `root` 指令指向容器内该路径。`generated/www` 同时作为 `/srv` 的挂载源。
 - nginx-l4 的 `nc -z` 只证明进程在监听：`stream` 先 accept 客户端再连上游，上游未起时该检查仍返回 0。上游可用性由 `verify` 的逐端口探测判定。
 - `docker compose down` 会同时停止 Caddy 与 nginx-l4；只维护 HTTP 时用
   `docker compose stop caddy`。

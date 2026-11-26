@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -130,6 +131,43 @@ def cmd_render(args: argparse.Namespace) -> int:
     return 0
 
 
+def _docker_compose(config_dir: Path, *arguments: str) -> None:
+    compose_file = config_dir / "generated" / "compose.yaml"
+    if not compose_file.is_file():
+        raise GatewayError("未找到 generated/compose.yaml；先运行 gateway render")
+    command = ["docker", "compose", "-f", str(compose_file), *arguments]
+    try:
+        result = subprocess.run(command, check=False)
+    except OSError as exc:
+        raise GatewayError(f"无法执行 docker compose：{exc}") from exc
+    if result.returncode != 0:
+        raise GatewayError(f"docker compose 退出码 {result.returncode}")
+
+
+def cmd_up(args: argparse.Namespace) -> int:
+    config_dir = _config_dir(args)
+    result = render_config(config_dir, check=False)
+
+    check_args = argparse.Namespace(config_dir=config_dir)
+    code = cmd_check(check_args)
+    if code != 0:
+        return code
+
+    flags = ["up", "-d", "--wait"]
+    if result.written or result.removed or result.lock_written:
+        flags.append("--force-recreate")
+    _docker_compose(config_dir, *flags)
+    print("网关已启动")
+    return 0
+
+
+def cmd_down(args: argparse.Namespace) -> int:
+    config_dir = _config_dir(args)
+    _docker_compose(config_dir, "down")
+    print("网关已停止")
+    return 0
+
+
 def cmd_not_implemented(args: argparse.Namespace) -> int:
     print(f"gateway: 子命令 {args.command} 尚未实现", file=sys.stderr)
     return 2
@@ -138,8 +176,8 @@ def cmd_not_implemented(args: argparse.Namespace) -> int:
 COMMANDS = {
     "check": cmd_check,
     "render": cmd_render,
-    "up": cmd_not_implemented,
-    "down": cmd_not_implemented,
+    "up": cmd_up,
+    "down": cmd_down,
     "verify": cmd_not_implemented,
     "mdns": cmd_not_implemented,
     "init": cmd_not_implemented,
