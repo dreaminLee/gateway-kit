@@ -341,6 +341,7 @@ machine.toml + machine.local.toml + services.d/*.toml
 | `generated/caddy/conf.d/<slug>.caddyfile` | A/B 站点、C 端口站点、静态/API、头部改写 |
 | `generated/nginx/nginx.conf` | 仅 `stream`：resolver、日志、`include stream.d/*.conf` |
 | `generated/nginx/stream.d/<slug>.conf` | 每个 L4 端口一个 server；可选 `allow/deny` |
+| `generated/nginx/healthcheck.sh` | 多 TCP 端口时的 nginx-l4 健康检查脚本 |
 | `generated/www/index.html` | 导航页（服务清单内联） |
 | `generated/www/services.json` | 机器可读入口清单（脚本/外部消费），顶层 `schema` 字段标版本 |
 | `generated/mdns/names.txt` | `<label>.local` + 每个服务的 A/B 名字 |
@@ -497,8 +498,8 @@ networks:
     name: gateway
 ```
 
-- `gateway up` 跑 `docker compose -f generated/compose.yaml up -d --wait`；本次渲染改动了产物时追加 `--force-recreate`（`compose.yaml` 放在 `generated/`，挂载路径相对它解析，写作 `./caddy/Caddyfile`）。
-- 多端口时 healthcheck 用生成的 `healthcheck.sh` 循环 `nc -z`，避免只检查第一个端口。
+- `gateway up` 跑 `docker compose -f generated/compose.yaml up -d --wait --remove-orphans`；本次渲染改动了产物时追加 `--force-recreate`（`compose.yaml` 放在 `generated/`，挂载路径相对它解析，写作 `./caddy/Caddyfile`）。`--remove-orphans` 负责在关闭 l4 后清理遗留的 nginx-l4 容器。
+- 多端口时 healthcheck 用生成的 `healthcheck.sh` 循环 `nc -z`，避免只检查第一个端口；只有 UDP 端口时脚本以 `nginx -t` 兜底。脚本在 `generated/nginx/healthcheck.sh`，只读挂载后由 `sh` 执行。
 - `root` 服务的宿主目录只读挂载到 `/sites/<slug>`；Caddyfile 的 `root` 指令指向容器内该路径。`generated/www` 同时作为 `/srv` 的挂载源。
 - nginx-l4 的 `nc -z` 只证明进程在监听：`stream` 先 accept 客户端再连上游，上游未起时该检查仍返回 0。上游可用性由 `verify` 的逐端口探测判定。
 - `docker compose down` 会同时停止 Caddy 与 nginx-l4；只维护 HTTP 时用

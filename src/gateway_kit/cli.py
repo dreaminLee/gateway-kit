@@ -153,7 +153,7 @@ def cmd_up(args: argparse.Namespace) -> int:
     if code != 0:
         return code
 
-    flags = ["up", "-d", "--wait"]
+    flags = ["up", "-d", "--wait", "--remove-orphans"]
     if result.written or result.removed or result.lock_written:
         flags.append("--force-recreate")
     _docker_compose(config_dir, *flags)

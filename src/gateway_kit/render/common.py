@@ -20,6 +20,13 @@ from ..version import read_commit, read_version
 from .caddy_l7 import render_caddyfile, render_service_site
 from .compose import render_compose
 from .nav import render_nav_files, service_updated_dates
+from .nginx_l4 import (
+    l4_services,
+    nginx_enabled,
+    render_healthcheck,
+    render_nginx_conf,
+    render_stream_conf,
+)
 from .summary import render_summary
 
 _CHANGE_LABEL = {"new": "新增", "modified": "修改", "extra": "多余"}
@@ -82,6 +89,16 @@ def build_plan(
             continue
         path = f"caddy/conf.d/{service.slug}.caddyfile"
         products[path] = _product(path, render_service_site(config, service, header))
+    if nginx_enabled(config):
+        products["nginx/nginx.conf"] = _product(
+            "nginx/nginx.conf", render_nginx_conf(config, header)
+        )
+        for service in l4_services(config):
+            path = f"nginx/stream.d/{service.slug}.conf"
+            products[path] = _product(path, render_stream_conf(config, service, header))
+        script = render_healthcheck(config, header)
+        if script is not None:
+            products["nginx/healthcheck.sh"] = _product("nginx/healthcheck.sh", script)
     dates = dict(updated) if updated is not None else service_updated_dates(config)
     for path, text in render_nav_files(config, html_header(version), dates).items():
         products[path] = _product(path, text)

@@ -55,8 +55,8 @@
 
 ### P5 L4
 
-- 工作：nginx `stream` 配置生成（固定端口与区间、变量上游、来源限制、日志）；compose 追加 sidecar；`summary` 标注区间可用性。
-- 出口：渲染配置经官方镜像 `nginx -t` 通过；TCP 上游穿通；来源限制生效；停 sidecar 不影响 HTTP。
+- 工作：nginx `stream` 配置生成（固定端口与区间、变量上游、来源限制、日志）；compose 追加 sidecar 与多端口健康检查脚本；`summary` 标注区间为 best-effort。
+- 出口：渲染配置经官方镜像 `nginx -t` 通过；compose 经 `docker compose config` 通过；TCP/UDP 上游穿通；多端口健康检查为 healthy；停 sidecar 不影响 HTTP。
 
 ### P6 防火墙
 

@@ -10,7 +10,13 @@ from unittest import mock
 
 from gateway_kit.cli import main
 from gateway_kit.render.common import render_config
-from tests.helpers import SYSTEM, service_toml, toml_dumps, write_host
+from tests.helpers import (
+    SYSTEM,
+    machine_toml,
+    service_toml,
+    toml_dumps,
+    write_host,
+)
 
 
 class RenderGateTest(unittest.TestCase):
@@ -151,6 +157,44 @@ class RenderGateTest(unittest.TestCase):
         self.assertFalse(stale.exists())
         previous = self.root / "generated.prev" / "stale.txt"
         self.assertEqual(previous.read_text(encoding="utf-8"), "stale\n")
+
+    def test_render_writes_l4_sidecar(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "gateway"
+            write_host(
+                root,
+                machine=machine_toml(l4_engine="nginx"),
+                services={
+                    "app": service_toml(
+                        "app",
+                        port=8088,
+                        l4=[{"port": 2222, "proto": "tcp", "to": "app:22"}],
+                    )
+                },
+            )
+            result = render_config(
+                root,
+                check=False,
+                version="0.1.0",
+                commit="gate",
+                system=SYSTEM,
+            )
+            self.assertIn("nginx/nginx.conf", result.written)
+            self.assertIn("nginx/stream.d/app.conf", result.written)
+            self.assertTrue((root / "generated" / "nginx" / "nginx.conf").is_file())
+            compose = (root / "generated" / "compose.yaml").read_text(encoding="utf-8")
+            self.assertIn("  nginx-l4:", compose)
+            self.assertIn('"2222:2222/tcp"', compose)
+            stderr = io.StringIO()
+            with contextlib.redirect_stderr(stderr):
+                result = render_config(
+                    root,
+                    check=True,
+                    version="0.1.0",
+                    commit="gate",
+                    system=SYSTEM,
+                )
+            self.assertTrue(result.consistent)
 
     def test_cli_render_check_exit_codes(self):
         env = {"GATEWAY_KIT_VERSION": "0.1.0", "GATEWAY_KIT_COMMIT": "gate"}

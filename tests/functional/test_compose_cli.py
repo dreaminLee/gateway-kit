@@ -52,7 +52,7 @@ def test_up_forces_recreate_when_products_changed(host, monkeypatch):
     )
 
     assert cli.cmd_up(args) == 0
-    assert calls == [("up", "-d", "--wait", "--force-recreate")]
+    assert calls == [("up", "-d", "--wait", "--remove-orphans", "--force-recreate")]
 
 
 def test_up_without_changes_keeps_containers(host, monkeypatch):
@@ -66,7 +66,7 @@ def test_up_without_changes_keeps_containers(host, monkeypatch):
     )
 
     assert cli.cmd_up(args) == 0
-    assert calls == [("up", "-d", "--wait")]
+    assert calls == [("up", "-d", "--wait", "--remove-orphans")]
 
 
 def test_down_invokes_compose_down(host, monkeypatch):

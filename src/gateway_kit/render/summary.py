@@ -42,4 +42,22 @@ def render_summary(config: Config, header: str) -> str:
         if machine.vpn_ip is not None:
             lines.append(f"  C(vpn): {http_url(machine.vpn_ip, port)}")
 
+    l4_services = [service for service in enabled if service.l4]
+    if l4_services:
+        lines.extend(["", "l4:"])
+        for service in l4_services:
+            for entry in service.l4:
+                if entry.port_end is None:
+                    span = str(entry.port)
+                    target = entry.to
+                else:
+                    span = f"{entry.port}-{entry.port_end}"
+                    target = f"{entry.to}（同端口，best-effort）"
+                lines.append(f"  {service.slug}: {span}/{entry.proto} -> {target}")
+        if machine.l4_allow is None:
+            lines.append("  来源限制: 未配置来源限制")
+        else:
+            allowed = ", ".join((*machine.l4_allow.lan, *machine.l4_allow.vpn))
+            lines.append(f"  来源限制: {allowed}")
+
     return "\n".join(lines) + "\n"
