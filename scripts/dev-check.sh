@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 开发期静态检查。宿主机与 CI 门禁不依赖这些工具；gateway check 仍只用标准库。
+# 开发期静态检查与本地测试。宿主机门禁不依赖这些工具；gateway check 仍只用标准库。
 set -euo pipefail
 
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
@@ -21,4 +21,4 @@ uv pip install --python "$venv/bin/python" --quiet -r "$root/requirements-dev.tx
 "$venv/bin/ruff" format --check .
 "$venv/bin/mypy"
 "$venv/bin/basedpyright"
-"$venv/bin/python" -m unittest discover
+"$venv/bin/pytest"

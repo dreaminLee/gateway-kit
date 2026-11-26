@@ -194,7 +194,7 @@ gateway up
 
 ### 4.4 门禁与巡检
 
-唯一门禁命令是 `gateway check`：schema 校验 + 渲染快照断言（标准库 `unittest`）+ `render --check` 的一致性比对。kit 运行与测试只依赖标准库，需 Python ≥ 3.11（`tomllib`）；不引入 Makefile、pytest 或运行时第三方依赖。开发期的静态检查用 ruff、mypy、basedpyright，配置在仓库根的 `pyproject.toml`，版本在 `requirements-dev.txt`，由 `scripts/dev-check.sh` 用 uv 装到仓库内 `.venv`，不进入门禁。
+唯一门禁命令是 `gateway check`：schema 校验 + 渲染快照断言（标准库 `unittest`）+ `render --check` 的一致性比对。kit 运行与测试只依赖标准库，需 Python ≥ 3.11（`tomllib`）；不引入 Makefile 或运行时第三方依赖。开发期的静态检查用 ruff、mypy、basedpyright，本地测试可用 pytest；这些工具配置在仓库根的 `pyproject.toml`，版本在 `requirements-dev.txt`，由 `scripts/dev-check.sh` 用 uv 装到仓库内 `.venv`，不进入门禁，门禁测试仍由标准库 `unittest` 执行。
 
 触发点：
 
