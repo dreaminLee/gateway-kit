@@ -137,6 +137,7 @@ gateway-kit/
 │   ├── www/                     # 导航页模板与静态资源
 │   └── compose/                 # 基础片段（如需要）
 ├── scripts/
+│   ├── dev-check.sh
 │   ├── install-mdns-macos.sh
 │   └── install-mdns-linux.sh
 ├── tests/
@@ -145,6 +146,8 @@ gateway-kit/
 ├── docs/
 │   ├── spec.md                    # 本规格
 │   └── nav-demo.html              # 导航页预览（mock）
+├── pyproject.toml                 # ruff/mypy/basedpyright 配置
+├── requirements-dev.txt           # 开发工具版本
 └── VERSION
 ```
 
@@ -191,7 +194,7 @@ gateway up
 
 ### 4.4 门禁与巡检
 
-唯一门禁命令是 `gateway check`：schema 校验 + 渲染快照断言（标准库 `unittest`）+ `render --check` 的一致性比对。kit 只依赖标准库，需 Python ≥ 3.11（`tomllib`）；不引入 Makefile、pytest、pip 或 venv。
+唯一门禁命令是 `gateway check`：schema 校验 + 渲染快照断言（标准库 `unittest`）+ `render --check` 的一致性比对。kit 运行与测试只依赖标准库，需 Python ≥ 3.11（`tomllib`）；不引入 Makefile、pytest 或运行时第三方依赖。开发期的静态检查用 ruff、mypy、basedpyright，配置在仓库根的 `pyproject.toml`，版本在 `requirements-dev.txt`，由 `scripts/dev-check.sh` 用 uv 装到仓库内 `.venv`，不进入门禁。
 
 触发点：
 

@@ -1,4 +1,4 @@
-"""测试包：把 src 加入导入路径，让 `python3 -m unittest discover -s tests` 可直接运行。"""
+"""测试包：把 src 加入导入路径，支持直接运行 unittest discover。"""
 
 import sys
 from pathlib import Path

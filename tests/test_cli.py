@@ -36,13 +36,13 @@ class FindConfigDirTest(unittest.TestCase):
             root = Path(tmp)
             config = root / "gateway"
             config.mkdir()
-            (config / "machine.toml").write_text('schema = 1\n', encoding="utf-8")
+            (config / "machine.toml").write_text("schema = 1\n", encoding="utf-8")
             self.assertEqual(find_config_dir(None, root), config.resolve())
 
     def test_finds_current_dir(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            (root / "machine.toml").write_text('schema = 1\n', encoding="utf-8")
+            (root / "machine.toml").write_text("schema = 1\n", encoding="utf-8")
             self.assertEqual(find_config_dir(None, root), root.resolve())
 
     def test_returns_none_without_manifest(self):
@@ -50,14 +50,12 @@ class FindConfigDirTest(unittest.TestCase):
             self.assertIsNone(find_config_dir(None, Path(tmp)))
 
     def test_explicit_missing_dir_fails(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            with self.assertRaises(GatewayError):
-                find_config_dir(Path(tmp) / "absent", Path(tmp))
+        with tempfile.TemporaryDirectory() as tmp, self.assertRaises(GatewayError):
+            find_config_dir(Path(tmp) / "absent", Path(tmp))
 
     def test_explicit_dir_without_manifest_fails(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            with self.assertRaises(GatewayError):
-                find_config_dir(Path(tmp), Path(tmp))
+        with tempfile.TemporaryDirectory() as tmp, self.assertRaises(GatewayError):
+            find_config_dir(Path(tmp), Path(tmp))
 
 
 class CliTest(unittest.TestCase):
@@ -90,7 +88,10 @@ class CliTest(unittest.TestCase):
 
     def test_unknown_command_exits_2(self):
         stderr = io.StringIO()
-        with contextlib.redirect_stderr(stderr), self.assertRaises(SystemExit) as ctx:
+        with (
+            contextlib.redirect_stderr(stderr),
+            self.assertRaises(SystemExit) as ctx,
+        ):
             main(["nope"])
         self.assertEqual(ctx.exception.code, 2)
 

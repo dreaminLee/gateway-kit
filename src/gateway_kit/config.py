@@ -8,9 +8,10 @@ import re
 import socket
 import subprocess
 import tomllib
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Mapping, NoReturn
+from typing import Any, NoReturn
 
 from . import validate
 from .errors import GatewayError
@@ -142,9 +143,7 @@ def load_config(
     _check_keys(machine_table, _MACHINE_KEYS, "machine.toml", "machine")
 
     label = _parse_label(machine_table)
-    engine = _parse_choice(
-        machine_table, "engine", "caddy", {"caddy"}, "machine.toml"
-    )
+    engine = _parse_choice(machine_table, "engine", "caddy", {"caddy"}, "machine.toml")
     l4_engine = _parse_choice(
         machine_table, "l4_engine", "none", {"none", "nginx"}, "machine.toml"
     )
@@ -219,9 +218,7 @@ def load_config(
 def label_from_hostname(value: str) -> str:
     normalized = re.sub(r"[^a-z0-9-]", "-", value.strip().lower())
     normalized = normalized.encode("ascii")[: validate.MAX_LABEL_BYTES].decode("ascii")
-    return validate.check_dns_label(
-        normalized, "label（由主机名推导）", "machine.toml"
-    )
+    return validate.check_dns_label(normalized, "label（由主机名推导）", "machine.toml")
 
 
 def derive_label() -> str:
@@ -400,9 +397,7 @@ def _parse_service(
     rewrite_host = None
     if "rewrite_host" in table:
         rewrite_host = _str(table["rewrite_host"], "rewrite_host", where)
-        validate.check_host_port(
-            rewrite_host, "rewrite_host", where, allow_ip=True
-        )
+        validate.check_host_port(rewrite_host, "rewrite_host", where, allow_ip=True)
 
     l4 = _parse_l4(table.get("l4", []), where)
     direct_ports = _parse_direct(table.get("direct_ports", []), where)

@@ -33,7 +33,8 @@ def check_dns_label(value: str, what: str, where: str) -> str:
     if not _DNS_LABEL.fullmatch(value):
         _error(
             where,
-            f"{what} 必须是小写 DNS label（字母、数字、连字符，首尾非连字符）：{value!r}",
+            f"{what} 必须是小写 DNS label"
+            f"（字母、数字、连字符，首尾非连字符）：{value!r}",
         )
     return value
 
@@ -145,7 +146,10 @@ def _check_port_claims(config: Config) -> None:
         key = (proto, port)
         previous = claims.get(key)
         if previous is not None:
-            _error("machine.toml", f"端口冲突：{proto}/{port} 同时被 {previous} 与 {owner} 使用")
+            _error(
+                "machine.toml",
+                f"端口冲突：{proto}/{port} 同时被 {previous} 与 {owner} 使用",
+            )
         claims[key] = owner
 
     machine = config.machine
@@ -160,11 +164,11 @@ def _check_port_claims(config: Config) -> None:
             last = entry.port_end if entry.port_end is not None else entry.port
             for value in range(entry.port, last + 1):
                 claim(entry.proto, value, f"{service.where} 的 l4 {value}")
-        for entry in service.direct_ports:
+        for direct in service.direct_ports:
             claim(
-                entry.proto,
-                entry.port,
-                f"{service.where} 的 direct_port {entry.port}",
+                direct.proto,
+                direct.port,
+                f"{service.where} 的 direct_port {direct.port}",
             )
 
 

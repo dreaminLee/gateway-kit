@@ -8,9 +8,9 @@ from __future__ import annotations
 import platform
 import random
 import subprocess
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Mapping
 
 from .errors import GatewayError
 
@@ -123,12 +123,15 @@ def resolve_ports(
         where = f"services.d/{slug}.toml"
         if port in reserved:
             raise GatewayError(
-                f"{where}: C 形态端口 {port} 与 http_port/https_port/22 冲突，换一个端口"
+                f"{where}: C 形态端口 {port} 与 "
+                "http_port/https_port/22 冲突，换一个端口"
             )
-        if _in_ephemeral(port, system.ephemeral):
-            low, high = system.ephemeral  # type: ignore[misc]
+        ephemeral = system.ephemeral
+        if ephemeral is not None and ephemeral[0] <= port <= ephemeral[1]:
+            low, high = ephemeral
             raise GatewayError(
-                f"{where}: C 形态端口 {port} 落在本机临时端口段 {low}-{high}，换一个端口"
+                f"{where}: C 形态端口 {port} 落在本机临时端口段 "
+                f"{low}-{high}，换一个端口"
             )
 
     return service_ports, updated_lock

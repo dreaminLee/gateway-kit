@@ -237,14 +237,14 @@ class LockTest(HostTestCase):
 
 class SystemPortTest(HostTestCase):
     def test_c_port_in_ephemeral_range_is_rejected(self):
-        with self.host(services={"a": service_toml("a", port=8085)}) as root:
-            with self.assertRaisesRegex(GatewayError, "临时端口段"):
-                self.load(
-                    root,
-                    system=SystemPorts(
-                        ephemeral=(8080, 8090), listening=frozenset()
-                    ),
-                )
+        with (
+            self.host(services={"a": service_toml("a", port=8085)}) as root,
+            self.assertRaisesRegex(GatewayError, "临时端口段"),
+        ):
+            self.load(
+                root,
+                system=SystemPorts(ephemeral=(8080, 8090), listening=frozenset()),
+            )
 
     def test_missing_port_without_allocate_is_rejected(self):
         self.assert_load_error(
@@ -312,16 +312,18 @@ class AllocationTest(HostTestCase):
             self.assertNotEqual(config.service_ports["a"], 8088)
 
     def test_allocation_exhaustion(self):
-        with self.host(services={"a": service_toml("a")}) as root:
-            with self.assertRaisesRegex(GatewayError, "无可用端口"):
-                self.load(
-                    root,
-                    allocate=True,
-                    system=SystemPorts(
-                        ephemeral=None,
-                        listening=frozenset(range(8000, 10000)),
-                    ),
-                )
+        with (
+            self.host(services={"a": service_toml("a")}) as root,
+            self.assertRaisesRegex(GatewayError, "无可用端口"),
+        ):
+            self.load(
+                root,
+                allocate=True,
+                system=SystemPorts(
+                    ephemeral=None,
+                    listening=frozenset(range(8000, 10000)),
+                ),
+            )
 
     def test_dump_lock_roundtrip(self):
         config = {"b": 8089, "a": 8088}

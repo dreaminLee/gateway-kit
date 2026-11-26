@@ -150,9 +150,7 @@ def write_host(
     (root / "web").mkdir(exist_ok=True)
 
     if lock is not None:
-        (root / "ports.lock").write_text(
-            toml_dumps({"ports": lock}), encoding="utf-8"
-        )
+        (root / "ports.lock").write_text(toml_dumps({"ports": lock}), encoding="utf-8")
     return root
 
 
@@ -182,6 +180,5 @@ class HostTestCase(unittest.TestCase):
         )
 
     def assert_load_error(self, pattern: str, **kwargs: Any) -> None:
-        with self.host(**kwargs) as root:
-            with self.assertRaisesRegex(GatewayError, pattern):
-                self.load(root)
+        with self.host(**kwargs) as root, self.assertRaisesRegex(GatewayError, pattern):
+            self.load(root)

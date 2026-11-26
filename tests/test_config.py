@@ -217,9 +217,7 @@ class LocalTest(HostTestCase):
         self.assert_load_error("lan_ip", local=local_toml(lan_ip="not-an-ip"))
 
     def test_invalid_vpn_ip(self):
-        self.assert_load_error(
-            "vpn_ip", local=local_toml(vpn_ip="192.0.2.300")
-        )
+        self.assert_load_error("vpn_ip", local=local_toml(vpn_ip="192.0.2.300"))
 
     def test_hosts_alias_cannot_be_ip(self):
         self.assert_load_error(
@@ -332,9 +330,7 @@ class ServiceTest(HostTestCase):
         self.service_error(
             "port_end 不能小于 port",
             port=8088,
-            l4=[
-                {"port": 52200, "port_end": 52100, "proto": "udp", "to": "gitea"}
-            ],
+            l4=[{"port": 52200, "port_end": 52100, "proto": "udp", "to": "gitea"}],
         )
 
     def test_l4_range_target_is_host_only(self):
@@ -359,14 +355,10 @@ class ServiceTest(HostTestCase):
         )
 
     def test_direct_requires_proto(self):
-        self.service_error(
-            "缺少字段 proto", port=8088, direct_ports=[{"port": 6881}]
-        )
+        self.service_error("缺少字段 proto", port=8088, direct_ports=[{"port": 6881}])
 
     def test_rewrite_host_requires_port(self):
-        self.service_error(
-            "主机:端口", port=8088, rewrite_host="127.0.0.1"
-        )
+        self.service_error("主机:端口", port=8088, rewrite_host="127.0.0.1")
 
     def test_combined_label_too_long(self):
         self.assert_load_error(

@@ -43,7 +43,9 @@ def build_parser() -> argparse.ArgumentParser:
     verify.add_argument("--external", metavar="SSH_HOST", help="在远端主机上发起探测")
 
     mdns = commands.add_parser("mdns", help="mDNS 发布器")
-    mdns_commands = mdns.add_subparsers(dest="mdns_command", required=True, metavar="操作")
+    mdns_commands = mdns.add_subparsers(
+        dest="mdns_command", required=True, metavar="操作"
+    )
     mdns_commands.add_parser("serve", help="启动发布器")
 
     commands.add_parser("init", help="生成主机仓库骨架")
@@ -52,7 +54,9 @@ def build_parser() -> argparse.ArgumentParser:
     new_service.add_argument("slug", help="服务标识")
 
     timer = commands.add_parser("timer", help="巡检定时器")
-    timer_commands = timer.add_subparsers(dest="timer_command", required=True, metavar="操作")
+    timer_commands = timer.add_subparsers(
+        dest="timer_command", required=True, metavar="操作"
+    )
     timer_commands.add_parser("install", help="安装定时器")
 
     return parser
@@ -61,9 +65,7 @@ def build_parser() -> argparse.ArgumentParser:
 def run_kit_tests() -> None:
     """在进程内跑 stdlib 单测；测试目录随 kit 走，与配置目录无关。"""
     tests_dir = KIT_ROOT / "tests"
-    suite = unittest.TestLoader().discover(
-        str(tests_dir), top_level_dir=str(KIT_ROOT)
-    )
+    suite = unittest.TestLoader().discover(str(tests_dir), top_level_dir=str(KIT_ROOT))
     result = unittest.TextTestRunner(verbosity=1).run(suite)
     if result.testsRun == 0:
         raise GatewayError(f"未发现测试：{tests_dir}")
