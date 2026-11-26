@@ -215,6 +215,39 @@ def test_nav_fields(host):
     )
     assert config.nav.title == "我的服务"
     assert config.nav.logo == "logo.svg"
+    assert config.nav.hosts == ()
+
+
+def test_nav_hosts(host):
+    config = load(
+        host(
+            machine=machine_toml(nav={"hosts": ["gateway"]}),
+            services={"gitea": service_toml("gitea", port=8088)},
+        )
+    )
+    assert config.nav.hosts == ("gateway",)
+
+
+@pytest.mark.parametrize(
+    ("hosts", "pattern"),
+    [
+        (["gateway", "gateway"], "重复"),
+        (["demo-host"], "不能与 label 相同"),
+        (["Gate_Way"], "DNS label"),
+        (["a" * 64], "63 字节"),
+    ],
+)
+def test_nav_hosts_errors(host, hosts, pattern):
+    expect_error(host, pattern, machine=machine_toml(nav={"hosts": hosts}))
+
+
+def test_nav_hosts_cannot_shadow_service(host):
+    expect_error(
+        host,
+        "同名服务",
+        machine=machine_toml(nav={"hosts": ["app"]}),
+        services={"app": service_toml("app", port=8088)},
+    )
 
 
 @pytest.mark.parametrize(

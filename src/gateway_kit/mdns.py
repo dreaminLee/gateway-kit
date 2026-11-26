@@ -25,6 +25,8 @@ TYPE_A = 1
 TYPE_AAAA = 28
 TYPE_ANY = 255
 CLASS_IN = 1
+CLASS_MASK = 0x7FFF
+CACHE_FLUSH = 0x8000
 RECORD_TTL = 120
 POLL_SECONDS = 5
 
@@ -223,9 +225,11 @@ def build_response(query: Query, ipv4: str, ipv6: str | None = None) -> bytes:
     if query.qtype in (TYPE_AAAA, TYPE_ANY) and ipv6 is not None:
         answers.append(_record(TYPE_AAAA, socket.inet_pton(socket.AF_INET6, ipv6)))
 
-    flags = 0x8400 | (query.flags & 0x0100)
-    header = struct.pack("!HHHHHH", query.identifier, flags, 1, len(answers), 0, 0)
-    return header + query.question + b"".join(answers)
+    question = query.question
+    if len(question) >= 2:
+        question = question[:-2] + struct.pack("!H", CLASS_IN)
+    header = struct.pack("!HHHHHH", query.identifier, 0x8400, 1, len(answers), 0, 0)
+    return header + question + b"".join(answers)
 
 
 def matches_name(name: str, label: str) -> bool:
@@ -242,18 +246,30 @@ def matches_name(name: str, label: str) -> bool:
     return False
 
 
-def handle_packet(
+def wants_unicast(query: Query, source_port: int) -> bool:
+    """QU 位或非 5353 来源（legacy unicast）走单播，其余标准 mDNS 查询走多播。"""
+    return bool(query.qclass & CACHE_FLUSH) or source_port != MULTICAST_PORT
+
+
+def _answer(
     data: bytes, label: str, ipv4: str, ipv6: str | None = None
-) -> bytes | None:
+) -> tuple[bytes, Query] | None:
     try:
         query = parse_query(data)
     except ValueError:
         return None
-    if query.qclass != CLASS_IN or not matches_name(query.name, label):
+    if (query.qclass & CLASS_MASK) != CLASS_IN or not matches_name(query.name, label):
         return None
     if query.qtype not in (TYPE_A, TYPE_AAAA, TYPE_ANY):
         return None
-    return build_response(query, ipv4, ipv6)
+    return build_response(query, ipv4, ipv6), query
+
+
+def handle_packet(
+    data: bytes, label: str, ipv4: str, ipv6: str | None = None
+) -> bytes | None:
+    result = _answer(data, label, ipv4, ipv6)
+    return result[0] if result is not None else None
 
 
 @dataclass
@@ -278,9 +294,14 @@ class WildcardResponder:
                     if self.ipv6_enabled:
                         self.ipv6 = global_ipv6()
                     continue
-                response = handle_packet(data, self.label, self.ipv4, self.ipv6)
-                if response is not None:
+                result = _answer(data, self.label, self.ipv4, self.ipv6)
+                if result is None:
+                    continue
+                response, query = result
+                if wants_unicast(query, address[1]):
                     sock.sendto(response, address)
+                else:
+                    _send_multicast(sock, response)
         finally:
             sock.close()
 
@@ -405,9 +426,31 @@ def _read_name(data: bytes, offset: int) -> tuple[str, int]:
 def _record(record_type: int, rdata: bytes) -> bytes:
     return (
         b"\xc0\x0c"
-        + struct.pack("!HHIH", record_type, CLASS_IN, RECORD_TTL, len(rdata))
+        + struct.pack(
+            "!HHIH", record_type, CLASS_IN | CACHE_FLUSH, RECORD_TTL, len(rdata)
+        )
         + rdata
     )
+
+
+def _send_multicast(sock: socket.socket, data: bytes) -> None:
+    """按接口逐次发送；多网卡时避免默认路由选错接口。"""
+    addresses: list[str | None] = list(_interface_addresses()) or [None]
+    sent = False
+    for address in addresses:
+        try:
+            if address is not None:
+                sock.setsockopt(
+                    socket.IPPROTO_IP,
+                    socket.IP_MULTICAST_IF,
+                    socket.inet_aton(address),
+                )
+            sock.sendto(data, (MULTICAST_ADDRESS, MULTICAST_PORT))
+            sent = True
+        except OSError:
+            continue
+    if not sent:
+        sock.sendto(data, (MULTICAST_ADDRESS, MULTICAST_PORT))
 
 
 def _bind_multicast() -> socket.socket:

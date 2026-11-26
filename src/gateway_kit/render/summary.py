@@ -25,6 +25,10 @@ def render_summary(config: Config, header: str) -> str:
         lines.append(f"lan: {http_url(machine.lan_ip, http_port)}")
     if machine.vpn_ip is not None:
         lines.append(f"vpn: {http_url(machine.vpn_ip, http_port)}")
+    for alias in config.nav.hosts:
+        a = http_url(f"{alias}.{label}.local", http_port)
+        b = http_url(f"{alias}-{label}.local", http_port)
+        lines.append(f"gateway {alias}: {a} / {b}")
 
     enabled = [service for service in config.services if service.enabled]
     if not enabled:

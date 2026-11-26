@@ -237,6 +237,7 @@ https_port = 443
 [nav]
 title     = "<label> 服务"
 logo      = ""            # 相对 gateway/www/；空则用默认
+hosts     = []            # 额外网关页名字，如 ["gateway"]
 ```
 
 `label` 留空时取主机名推导：macOS 用 `hostname -s`、Linux 用 `hostname`，转小写，非 `[a-z0-9-]` 换成 `-`，截到 63 字节，再按 DNS label 校验。
@@ -303,6 +304,7 @@ enabled = true
 - `root` 必须是已存在目录；`api` 前缀不得重复、不得以 `/` 结尾；每个前缀按 `<prefix>*` 渲染。
 - `machine.local.toml` 缺 `[l4_allow]` 节时不渲染 `allow/deny`，`summary.txt` 标注「未配置来源限制」；节存在但 `lan` 与 `vpn` 都是空数组时报错。
 - `<slug>`、`<label>`、`<slug>-<label>` 各是单个 DNS label，均不得超过 63 字节（RFC 1035 的 label 长度上限）；超限报错并提示缩短 label。
+- `nav.hosts` 每项是小写 DNS label，不得重复、不得等于 `label`、不得与任何服务 `slug` 相同；`<alias>-<label>` 同样受 63 字节限制。别名只增加网关页入口，不产生服务卡片或 C 端口。
 - `enabled = false` 不参与产物。
 
 ### 5.5 `gateway/ports.lock`
@@ -361,11 +363,11 @@ machine.toml + machine.local.toml + services.d/*.toml
 ### 6.3 Caddy 生成规则
 
 - 全局：v1 `auto_https off`；未来 `tls = internal` 时改为按站点 `tls internal`。
-- 默认站点：`:<http_port>` 提供 `/health` 200（任何 Host）；`<label>.local` 与 `machine.local.toml` 里的 LAN/VPN IP 返回导航页（VPN IP 未配置时省略）；其它 Host 返回 404。
+- 默认站点：`:<http_port>` 提供 `/health` 200（任何 Host）；`<label>.local`、`nav.hosts` 的 `<alias>.<label>.local` / `<alias>-<label>.local` 与 `machine.local.toml` 里的 LAN/VPN IP 返回导航页（VPN IP 未配置时省略）；其它 Host 返回 404。
 
 ```caddyfile
 :<http_port> {
-	@nav host <label>.local <LAN_IP> <VPN_IP>
+	@nav host <label>.local <alias>.<label>.local <alias>-<label>.local <LAN_IP> <VPN_IP>
 	handle /health {
 		respond "ok" 200
 	}
@@ -610,6 +612,7 @@ networks:
 ### 8.1 名字
 
 - `<label>.local`（机器本身，导航页）
+- 每个 `nav.hosts` 别名：`<alias>.<label>.local`、`<alias>-<label>.local`（导航页）
 - 每个启用服务：`<slug>.<label>.local`、`<slug>-<label>.local`
 - 名单由 `generated/mdns/names.txt` 提供；mDNS 只发布 A 记录，记录里没有端口，A/B 形态的端口取 `http_port`。
 

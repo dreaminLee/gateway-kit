@@ -20,6 +20,19 @@ def test_main_site_has_health_nav_and_import(host):
     assert "import conf.d/*.caddyfile" in text
 
 
+def test_main_site_includes_nav_hosts(host):
+    root = host(
+        machine=machine_toml(nav={"hosts": ["gateway"]}),
+        services={"app": service_toml("app", port=8088)},
+    )
+    text = render_caddyfile(load(root), "# H")
+
+    assert (
+        "@nav host demo-host.local gateway.demo-host.local "
+        "gateway-demo-host.local 192.0.2.10"
+    ) in text
+
+
 def test_service_site_has_ab_and_c_addresses(host):
     root = host(
         machine=machine_toml(http_port=8080),

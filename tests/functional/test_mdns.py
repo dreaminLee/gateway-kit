@@ -21,6 +21,7 @@ from gateway_kit.mdns import (
     registration_command,
     response_ipv4,
     serve,
+    wants_unicast,
 )
 from gateway_kit.paths import KIT_ROOT
 from gateway_kit.render.common import build_plan, render_config
@@ -34,7 +35,7 @@ from tests.helpers import (
 )
 
 
-def _query(name: str, qtype: int = 1, flags: int = 0) -> bytes:
+def _query(name: str, qtype: int = 1, flags: int = 0, qclass: int = 1) -> bytes:
     labels = b""
     for part in name.rstrip(".").split("."):
         labels += bytes([len(part)]) + part.encode("ascii")
@@ -42,7 +43,7 @@ def _query(name: str, qtype: int = 1, flags: int = 0) -> bytes:
         struct.pack("!HHHHHH", 0x1234, flags, 1, 0, 0, 0)
         + labels
         + b"\x00"
-        + struct.pack("!HH", qtype, 1)
+        + struct.pack("!HH", qtype, qclass)
     )
 
 
@@ -69,6 +70,22 @@ def test_names_include_label_and_enabled_services(host):
         "app-demo-host.local",
         "hidden.demo-host.local",
         "hidden-demo-host.local",
+    ]
+
+
+def test_names_include_nav_hosts(host):
+    config = load(
+        host(
+            machine=machine_toml(nav={"hosts": ["gateway"]}),
+            services={"app": service_toml("app", port=8088)},
+        )
+    )
+    assert render_mdns_names(config).splitlines() == [
+        "demo-host.local",
+        "gateway.demo-host.local",
+        "gateway-demo-host.local",
+        "app.demo-host.local",
+        "app-demo-host.local",
     ]
 
 
@@ -183,6 +200,28 @@ def test_any_query_returns_both_families():
     )
     _questions, answers = _counts(response)
     assert answers == 2
+
+
+def test_qu_query_is_accepted_and_normalized():
+    query = _query("app.demo-host.local", qclass=0x8001)
+    response = handle_packet(query, "demo-host", "192.0.2.10")
+    assert response is not None
+    assert response_ipv4(response) == ("192.0.2.10",)
+
+    offset = 12
+    while response[offset]:
+        offset += 1 + response[offset]
+    offset += 1
+    _qtype, qclass = struct.unpack("!HH", response[offset : offset + 4])
+    assert qclass == 1
+
+
+def test_wants_unicast():
+    standard = parse_query(_query("app.demo-host.local"))
+    qu = parse_query(_query("app.demo-host.local", qclass=0x8001))
+    assert wants_unicast(standard, 5353) is False
+    assert wants_unicast(qu, 5353) is True
+    assert wants_unicast(standard, 49152) is True
 
 
 def test_handle_packet_filters():

@@ -12,3 +12,5 @@ https_port = 443
 [nav]
 title = ""                # 留空 = "<label> 服务"
 logo  = ""                # 相对 gateway/www/
+hosts = []                # 额外网关页名字，如 ["gateway"]
+

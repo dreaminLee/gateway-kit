@@ -13,6 +13,9 @@ TAB = "\t"
 def render_caddyfile(config: Config, header: str) -> str:
     machine = config.machine
     nav_hosts = [f"{machine.label}.local"]
+    for alias in config.nav.hosts:
+        nav_hosts.append(f"{alias}.{machine.label}.local")
+        nav_hosts.append(f"{alias}-{machine.label}.local")
     if machine.lan_ip is not None:
         nav_hosts.append(machine.lan_ip)
     if machine.vpn_ip is not None:

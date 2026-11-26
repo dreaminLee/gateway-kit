@@ -11,6 +11,9 @@ if TYPE_CHECKING:
 def render_mdns_names(config: Config) -> str:
     label = config.machine.label
     lines = [f"{label}.local"]
+    for alias in config.nav.hosts:
+        lines.append(f"{alias}.{label}.local")
+        lines.append(f"{alias}-{label}.local")
     for service in config.services:
         if not service.enabled:
             continue

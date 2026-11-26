@@ -119,6 +119,19 @@ def validate_config(config: Config) -> None:
     if machine.tls == "internal":
         _error("machine.toml", 'tls = "internal" 在 v1 未实现，保持 "off"')
 
+    for alias in config.nav.hosts:
+        combined = f"{alias}-{machine.label}"
+        if len(combined.encode("utf-8")) > MAX_LABEL_BYTES:
+            _error(
+                "machine.toml",
+                f"nav.hosts 的 {combined!r} 超过 63 字节；缩短 label 或别名",
+            )
+        if any(service.slug == alias for service in config.services):
+            _error(
+                "machine.toml",
+                f"nav.hosts 的 {alias!r} 与同名服务冲突；换一个别名",
+            )
+
     for service in config.services:
         combined = f"{service.slug}-{machine.label}"
         if len(combined.encode("utf-8")) > MAX_LABEL_BYTES:

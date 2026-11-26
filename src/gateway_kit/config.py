@@ -26,7 +26,7 @@ _MACHINE_KEYS = {
     "http_port",
     "https_port",
 }
-_NAV_KEYS = {"title", "logo"}
+_NAV_KEYS = {"title", "logo", "hosts"}
 _LOCAL_MACHINE_KEYS = {"lan_ip", "vpn_ip"}
 _ALLOW_KEYS = {"lan", "vpn"}
 _SERVICE_KEYS = {
@@ -74,6 +74,7 @@ class Machine:
 class Nav:
     title: str
     logo: str
+    hosts: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -172,6 +173,7 @@ def load_config(
     _check_keys(nav_table, _NAV_KEYS, "machine.toml", "nav")
     nav_title = _str(nav_table.get("title", ""), "nav.title", "machine.toml")
     nav_logo = _str(nav_table.get("logo", ""), "nav.logo", "machine.toml")
+    nav_hosts = _parse_nav_hosts(nav_table.get("hosts", []), label, "machine.toml")
     if not nav_title:
         nav_title = f"{label} 服务"
 
@@ -205,7 +207,7 @@ def load_config(
             hosts=hosts,
             l4_allow=l4_allow,
         ),
-        nav=Nav(title=nav_title, logo=nav_logo),
+        nav=Nav(title=nav_title, logo=nav_logo, hosts=nav_hosts),
         services=services,
         service_ports=service_ports,
         ports=final_lock,
@@ -258,6 +260,20 @@ def _parse_label(table: Mapping[str, Any]) -> str:
     if value:
         return validate.check_dns_label(value, "label", "machine.toml")
     return derive_label()
+
+
+def _parse_nav_hosts(value: Any, label: str, where: str) -> tuple[str, ...]:
+    items = _list(value, "nav.hosts", where)
+    result: list[str] = []
+    for index, item in enumerate(items, 1):
+        alias = _str(item, f"nav.hosts 第 {index} 项", where)
+        validate.check_dns_label(alias, f"nav.hosts 第 {index} 项", where)
+        if alias == label:
+            _fail(where, f"nav.hosts 不能与 label 相同：{alias}")
+        if alias in result:
+            _fail(where, f"nav.hosts 重复：{alias}")
+        result.append(alias)
+    return tuple(result)
 
 
 def _parse_local(
