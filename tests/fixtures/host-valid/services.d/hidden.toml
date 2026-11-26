@@ -1,0 +1,7 @@
+[service]
+slug = "hidden"
+name = "Hidden"
+upstream = "hidden:3000"
+port = 8092
+nav = false
+enabled = false

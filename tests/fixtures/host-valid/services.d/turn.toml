@@ -1,0 +1,5 @@
+[service]
+slug = "turn"
+name = "TURN relay"
+upstream = "coturn:3478"
+l4 = [{ port = 52000, port_end = 52100, proto = "udp", to = "coturn" }]

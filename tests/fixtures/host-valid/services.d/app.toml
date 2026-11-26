@@ -1,0 +1,9 @@
+[service]
+slug = "app"
+name = "App"
+desc = "静态前端 + API"
+upstream = "app:3000"
+port = 8091
+root = "web"
+api = ["/sessions", "/events"]
+rewrite_host = "127.0.0.1:6806"

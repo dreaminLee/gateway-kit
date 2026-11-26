@@ -1,0 +1,14 @@
+schema = 1
+
+[machine]
+label = "demo-host"
+engine = "caddy"
+l4_engine = "nginx"
+tls = "off"
+mdns = "per-name"
+http_port = 80
+https_port = 443
+
+[nav]
+title = ""
+logo = ""

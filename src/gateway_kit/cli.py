@@ -7,6 +7,7 @@ import sys
 import unittest
 from pathlib import Path
 
+from .config import load_config
 from .errors import GatewayError
 from .paths import KIT_ROOT, find_config_dir
 from .version import read_commit, read_version
@@ -60,7 +61,9 @@ def build_parser() -> argparse.ArgumentParser:
 def run_kit_tests() -> None:
     """在进程内跑 stdlib 单测；测试目录随 kit 走，与配置目录无关。"""
     tests_dir = KIT_ROOT / "tests"
-    suite = unittest.TestLoader().discover(str(tests_dir))
+    suite = unittest.TestLoader().discover(
+        str(tests_dir), top_level_dir=str(KIT_ROOT)
+    )
     result = unittest.TextTestRunner(verbosity=1).run(suite)
     if result.testsRun == 0:
         raise GatewayError(f"未发现测试：{tests_dir}")
@@ -76,10 +79,16 @@ def cmd_check(args: argparse.Namespace) -> int:
             "找不到 machine.toml；用 --config-dir 指定主机仓库的 gateway/ 目录"
         )
 
+    config = load_config(config_dir) if config_dir is not None else None
     run_kit_tests()
 
-    if config_dir is not None:
+    if config is not None:
+        enabled = sum(1 for service in config.services if service.enabled)
         print(f"配置目录：{config_dir}")
+        print(
+            f"machine {config.machine.label}："
+            f"{len(config.services)} 个服务，{enabled} 个启用"
+        )
     print("check 通过")
     return 0
 

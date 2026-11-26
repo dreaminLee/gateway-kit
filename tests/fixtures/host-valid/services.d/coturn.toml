@@ -1,0 +1,10 @@
+[service]
+slug = "coturn"
+name = "TURN"
+desc = "NAT 穿透"
+upstream = "coturn:3478"
+port = 8090
+direct_ports = [
+  { port = 6881, proto = "tcp" },
+  { port = 6881, proto = "udp" },
+]

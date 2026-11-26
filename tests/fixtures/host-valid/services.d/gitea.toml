@@ -1,0 +1,7 @@
+[service]
+slug = "gitea"
+name = "Gitea"
+desc = "代码托管"
+upstream = "gitea:3000"
+port = 8088
+l4 = [{ port = 2222, proto = "tcp", to = "gitea:22" }]
