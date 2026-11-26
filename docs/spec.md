@@ -212,7 +212,7 @@ gateway up
 - pre-commit 钩子：`repo: local`，`entry` 直接调 `gateway check`，与现有的 gitleaks、no-machine-paths 同一机制。kit 仓库自带的钩子在 `.venv` 存在时改为跑 `scripts/dev-check.sh`（功能测试 + 静态检查 + 门禁单测），否则只跑门禁单测。
 - 未装 pre-commit 的机器：`git config core.hooksPath gateway-kit/hooks`，钩子脚本只调 `gateway check`。
 - `gateway up` 先渲染，再执行 `check`，通过后才起停容器。
-- 巡检：systemd user timer（需 `enable-linger`）与 macOS LaunchAgent 定时跑 `gateway check` 与 `gateway verify`，结果写 `generated/report.txt` 与 journald，失败以非 0 退出。覆盖防火墙规则被清、mDNS 进程挂掉、上游改名这类无人提交也会发生的变化。
+- 巡检：systemd user timer（需 `enable-linger`）与 macOS LaunchAgent 定时跑 `gateway check` 与 `gateway verify`，结果写 `generated/report.txt` 与 journald，失败以非 0 退出。`timer install` 尝试启用 linger，未生效时打印警告，timer 只在用户会话期间运行。覆盖防火墙规则被清、mDNS 进程挂掉、上游改名这类无人提交也会发生的变化。
 
 ### 4.5 CLI 子命令
 

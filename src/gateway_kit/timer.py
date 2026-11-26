@@ -89,6 +89,8 @@ def install_timer(
         user = os.environ.get("USER", "")
         if user:
             _run(["loginctl", "enable-linger", user], required=False)
+            if _linger(user) != "yes":
+                print("警告：enable-linger 未生效；巡检 timer 只在用户会话期间运行")
         _run(
             ["systemctl", "--user", "enable", "--now", "gateway-kit-patrol.timer"],
             required=True,
@@ -96,6 +98,23 @@ def install_timer(
         return (script, service, timer)
 
     raise GatewayError(f"timer install 不支持当前系统：{system}")
+
+
+def _linger(user: str) -> str | None:
+    try:
+        result = subprocess.run(
+            ["loginctl", "show-user", user, "-p", "Linger"],
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if result.returncode != 0:
+        return None
+    value = result.stdout.strip()
+    return value.split("=", 1)[-1] if value else None
 
 
 def _template(name: str) -> str:

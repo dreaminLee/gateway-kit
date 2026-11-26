@@ -46,7 +46,7 @@ def test_patrol_runs_check_then_verify(tmp_path):
     assert "gateway space" in script
 
 
-def test_install_linux_writes_units(tmp_path, monkeypatch):
+def test_install_linux_writes_units(tmp_path, monkeypatch, capsys):
     monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
     monkeypatch.delenv("XDG_DATA_HOME", raising=False)
     calls, fake = _fake_run()
@@ -72,6 +72,7 @@ def test_install_linux_writes_units(tmp_path, monkeypatch):
         "--now",
         "gateway-kit-patrol.timer",
     ] in calls
+    assert "enable-linger 未生效" in capsys.readouterr().out
 
 
 def test_install_macos_writes_plist(tmp_path, monkeypatch):
