@@ -449,7 +449,7 @@ server {
 - 上游用变量 + resolver：上游未启动时 nginx 照常启动，连接建立阶段才失败。
 - `port_end` 存在时渲染 `listen <port>-<port_end> <proto>;` + `proxy_pass $up:$server_port;`，`to` 只写主机名；可用性按 best-effort 标注。
 - `[l4_allow]` 整节缺失时该机器不渲染 `allow/deny`。
-- 源 IP：上游看到的是 nginx 容器地址；`allow/deny` 仍按真实客户端 IP 生效。
+- 源 IP：上游看到的是 nginx 容器地址；`allow/deny` 在 Docker/WSL 端口发布下可能看到网关地址，不能保证按真实客户端 IP 生效。
   上游也需要真实 IP 时，仅在上游支持 PROXY protocol 的服务上逐项开启。
 
 ### 6.5 compose 生成
@@ -518,7 +518,7 @@ networks:
 
 `gateway verify` 输出表格，检查：
 
-- 网关自身 `/health`（`<LAN_IP>:<http_port>` 与 `<label>.local`）。
+- 网关自身 `/health`（`<LAN_IP>:<http_port>` 与 `<label>.local`）。`<label>.local` 无法通过系统 DNS 解析时，用 mDNS 解析出的地址加 Host 头重试，并在结果中标注 via。
 - 每个 A/B：`curl -H "Host: ..." http://127.0.0.1:<http_port>/`；200 命中，404 表示该 Host 未声明，502 表示上游未起。
 - 每个 C：`curl http://127.0.0.1:<port>/` 或 TCP 连接；端口未声明时连接被拒。
 - 每个 L4：TCP connect（bash `/dev/tcp` 或 `nc`）。UDP 条目没有 TCP 握手，表中标为跳过，不计入失败。
@@ -715,7 +715,8 @@ IPv6：
 ### 10.5 源 IP
 
 - `direct_ports`：源 IP 可能被 Docker NAT 改写。
-- `l4` 经 nginx-l4：上游看到 nginx 容器 IP；`allow/deny` 仍按真实客户端 IP。
+- WSL2/Docker 的端口发布可能把源地址改写为 Docker 网关（实测 172.18.0.1）；此时 `allow/deny` 按改写后的地址生效，不能区分真实客户端。需要真实源 IP 时不要依赖 `l4_allow`，改用 VPN 或服务自身鉴权，或另评估 host 网络/ PROXY protocol。
+- `l4` 经 nginx-l4：上游看到 nginx 容器 IP；`allow/deny` 受上面的 Docker 源地址改写影响，不能保证按真实客户端 IP 生效。
 - 需要上游看到真实 IP 时，仅在上游支持 PROXY protocol 时启用，逐个确认。
 
 ### 10.6 运维语义

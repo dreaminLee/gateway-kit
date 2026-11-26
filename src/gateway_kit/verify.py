@@ -54,7 +54,7 @@ def run_verify(
 ) -> VerifyResult:
     if target is not None and external is not None:
         raise GatewayError("--target 与 --external 不能同时使用")
-    rows = _local_rows(config)
+    rows = _local_rows(config, system or platform.system())
     if target is not None:
         _validate_target(target)
         rows.extend(_target_rows(config, target))
@@ -108,7 +108,7 @@ def write_report(config: Config, result: VerifyResult) -> str:
     return str(path)
 
 
-def _local_rows(config: Config) -> list[Row]:
+def _local_rows(config: Config, system: str) -> list[Row]:
     machine = config.machine
     observation = "本机回环"
     rows: list[Row] = []
@@ -125,13 +125,33 @@ def _local_rows(config: Config) -> list[Row]:
     if machine.mdns == "off":
         rows.append(Row(observation, "health label", "-", "mDNS off", None))
     else:
-        rows.append(
-            _http_row(
-                observation,
-                "health label",
-                _http_url(f"{machine.label}.local", machine.http_port, "/health"),
-            )
-        )
+        label = f"{machine.label}.local"
+        label_url = _http_url(label, machine.http_port, "/health")
+        row = _http_row(observation, "health label", label_url)
+        if not row.ok and row.result == "DNS 解析失败":
+            addresses = _resolve_mdns(label, config, system)
+            if addresses:
+                for address in addresses:
+                    retry = _http_row(
+                        observation,
+                        "health label",
+                        label_url,
+                        host=label,
+                        connect_url=_http_url(address, machine.http_port, "/health"),
+                        via=address,
+                    )
+                    row = retry
+                    if retry.ok:
+                        break
+            else:
+                row = Row(
+                    observation,
+                    "health label",
+                    label_url,
+                    "DNS 解析失败；mDNS 未解析",
+                    False,
+                )
+        rows.append(row)
     rows.extend(_service_rows(config, observation, "127.0.0.1"))
     return rows
 
@@ -296,20 +316,36 @@ def _unicast_mdns(name: str, server: str) -> tuple[str, ...]:
 
 
 def _http_row(
-    observation: str, check: str, url: str, *, host: str | None = None
+    observation: str,
+    check: str,
+    url: str,
+    *,
+    host: str | None = None,
+    connect_url: str | None = None,
+    via: str | None = None,
 ) -> Row:
-    status, error = _http_status(url, host)
+    status, error = _http_status(connect_url or url, host)
     if error is not None:
-        return Row(observation, check, url, error, False)
-    if status is None:
-        return Row(observation, check, url, "无响应", False)
-    if 200 <= status < 300:
-        return Row(observation, check, url, str(status), True)
-    if status == 404:
-        return Row(observation, check, url, "404 Host 未声明", False)
-    if status == 502:
-        return Row(observation, check, url, "502 上游未启动", False)
-    return Row(observation, check, url, f"HTTP {status}", False)
+        result = error
+        ok = False
+    elif status is None:
+        result = "无响应"
+        ok = False
+    elif 200 <= status < 300:
+        result = str(status)
+        ok = True
+    elif status == 404:
+        result = "404 Host 未声明"
+        ok = False
+    elif status == 502:
+        result = "502 上游未启动"
+        ok = False
+    else:
+        result = f"HTTP {status}"
+        ok = False
+    if via is not None:
+        result = f"{result}（via {via}）"
+    return Row(observation, check, url, result, ok)
 
 
 def _http_status(url: str, host: str | None = None) -> tuple[int | None, str | None]:

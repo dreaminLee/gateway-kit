@@ -66,6 +66,33 @@ def test_local_checks_pass(host, monkeypatch):
     )
 
 
+def test_health_label_falls_back_to_mdns(host, monkeypatch):
+    _root, config = _config(host, l4=False)
+    monkeypatch.setattr(
+        verify,
+        "_tcp_status",
+        lambda host, port: (True, "开放"),
+    )
+    monkeypatch.setattr(
+        verify,
+        "_resolve_mdns",
+        lambda name, config, system: ("192.0.2.10",),
+    )
+
+    def fake_http(url, host=None):
+        if url.startswith("http://demo-host.local"):
+            return None, "DNS 解析失败"
+        if host == "demo-host.local" and "192.0.2.10" in url:
+            return 200, None
+        return 200, None
+
+    monkeypatch.setattr(verify, "_http_status", fake_http)
+    result = run_verify(config, system="Linux")
+    row = next(row for row in result.rows if row.check == "health label")
+    assert row.ok is True
+    assert "via 192.0.2.10" in row.result
+
+
 def test_http_404_and_502_are_failures(host, monkeypatch):
     _root, config = _config(host)
     _fake_ok(monkeypatch)
