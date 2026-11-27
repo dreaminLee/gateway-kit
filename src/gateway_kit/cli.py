@@ -37,7 +37,7 @@ def build_parser() -> argparse.ArgumentParser:
     render.add_argument("--check", action="store_true", help="只比对生成物，不写盘")
     render.add_argument("--diff", action="store_true", help="打印逐文件差异")
 
-    commands.add_parser("up", help="启动网关容器")
+    commands.add_parser("up", help="按当前生成物重建网关容器")
     commands.add_parser("down", help="停止网关容器")
 
     verify = commands.add_parser("verify", help="探测网关入口")
@@ -154,17 +154,14 @@ def _docker_compose(config_dir: Path, *arguments: str) -> None:
 
 def cmd_up(args: argparse.Namespace) -> int:
     config_dir = _config_dir(args)
-    result = render_config(config_dir, check=False)
-
-    check_args = argparse.Namespace(config_dir=config_dir)
-    code = cmd_check(check_args)
-    if code != 0:
-        return code
-
-    flags = ["up", "-d", "--wait", "--remove-orphans"]
-    if result.written or result.removed or result.lock_written:
-        flags.append("--force-recreate")
-    _docker_compose(config_dir, *flags)
+    _docker_compose(
+        config_dir,
+        "up",
+        "-d",
+        "--wait",
+        "--remove-orphans",
+        "--force-recreate",
+    )
     print("网关已启动")
     return 0
 

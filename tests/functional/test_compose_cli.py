@@ -6,7 +6,6 @@ import pytest
 
 from gateway_kit import cli
 from gateway_kit.errors import GatewayError
-from gateway_kit.render.common import RenderResult
 from tests.helpers import service_toml
 
 
@@ -37,36 +36,29 @@ def test_docker_compose_command(host, monkeypatch):
     assert calls == [["docker", "compose", "-f", str(target), "down"]]
 
 
-def test_up_forces_recreate_when_products_changed(host, monkeypatch):
+def test_up_requires_rendered_compose(host):
     root = host(services={"app": service_toml("app", port=8088)})
     args = argparse.Namespace(config_dir=root)
-    monkeypatch.setattr(
-        cli,
-        "render_config",
-        lambda *a, **k: RenderResult(written=("summary.txt",)),
-    )
-    monkeypatch.setattr(cli, "cmd_check", lambda args: 0)
+    with pytest.raises(GatewayError, match=r"compose\.yaml"):
+        cli.cmd_up(args)
+
+
+def test_up_applies_generated_without_rendering(host, monkeypatch):
+    root = host(services={"app": service_toml("app", port=8088)})
+    args = argparse.Namespace(config_dir=root)
     calls = []
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("up 不应渲染或执行 check")
+
+    monkeypatch.setattr(cli, "render_config", forbidden)
+    monkeypatch.setattr(cli, "cmd_check", forbidden)
     monkeypatch.setattr(
         cli, "_docker_compose", lambda config_dir, *flags: calls.append(flags)
     )
 
     assert cli.cmd_up(args) == 0
     assert calls == [("up", "-d", "--wait", "--remove-orphans", "--force-recreate")]
-
-
-def test_up_without_changes_keeps_containers(host, monkeypatch):
-    root = host(services={"app": service_toml("app", port=8088)})
-    args = argparse.Namespace(config_dir=root)
-    monkeypatch.setattr(cli, "render_config", lambda *a, **k: RenderResult())
-    monkeypatch.setattr(cli, "cmd_check", lambda args: 0)
-    calls = []
-    monkeypatch.setattr(
-        cli, "_docker_compose", lambda config_dir, *flags: calls.append(flags)
-    )
-
-    assert cli.cmd_up(args) == 0
-    assert calls == [("up", "-d", "--wait", "--remove-orphans")]
 
 
 def test_down_invokes_compose_down(host, monkeypatch):
