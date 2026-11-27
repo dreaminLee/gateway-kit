@@ -1,5 +1,8 @@
 #!/bin/sh
 set -e
 here=$(cd -- "$(dirname -- "$0")" && pwd)
-host_root=$(cd -- "$here/.." && pwd)
-exec bash "$host_root/gateway/gateway" check
+root=$(git rev-parse --show-toplevel 2>/dev/null || true)
+if [ -z "$root" ]; then
+  root=$(cd -- "$here/../.." && pwd)
+fi
+exec bash "$root/gateway/gateway" check

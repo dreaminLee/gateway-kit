@@ -177,6 +177,28 @@ def test_cli_init_and_new_service(tmp_path, monkeypatch):
     assert (host / "stacks" / "web" / "compose.yaml").is_file()
 
 
+def test_pre_commit_resolves_host_root(tmp_path):
+    host = tmp_path / "host"
+    hook = host / "gateway-kit" / "hooks" / "pre-commit"
+    hook.parent.mkdir(parents=True)
+    hook.write_text((KIT_ROOT / "hooks" / "pre-commit").read_text(), encoding="utf-8")
+    gateway = host / "gateway" / "gateway"
+    gateway.parent.mkdir()
+    marker = host / "checked"
+    gateway.write_text(f"#!/bin/sh\ntouch {marker}\n", encoding="utf-8")
+    gateway.chmod(0o755)
+
+    result = subprocess.run(
+        ["sh", str(hook)],
+        cwd=host,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    assert marker.exists()
+
+
 def test_hook_and_templates_are_sane():
     hook = KIT_ROOT / "hooks" / "pre-commit"
     result = subprocess.run(

@@ -212,7 +212,17 @@ gateway up
 - pre-commit 钩子：`repo: local`，`entry` 直接调 `gateway check`，与现有的 gitleaks、no-machine-paths 同一机制。kit 仓库自带的钩子在 `.venv` 存在时改为跑 `scripts/dev-check.sh`（功能测试 + 静态检查 + 门禁单测），否则只跑门禁单测。
 - 未装 pre-commit 的机器：`git config core.hooksPath gateway-kit/hooks`，钩子脚本只调 `gateway check`。
 - `gateway up` 先渲染，再执行 `check`，通过后才起停容器。
-- 巡检：systemd user timer（需 `enable-linger`）与 macOS LaunchAgent 定时跑 `gateway check` 与 `gateway verify`，结果写 `generated/report.txt` 与 journald，失败以非 0 退出。`timer install` 尝试启用 linger，未生效时打印警告，timer 只在用户会话期间运行。覆盖防火墙规则被清、mDNS 进程挂掉、上游改名这类无人提交也会发生的变化。
+- 巡检：systemd user timer（需 `enable-linger`）与 macOS LaunchAgent 定时跑 `gateway check` 与 `gateway verify`，结果写 `generated/report.txt` 与 journald，失败以非 0 退出。`timer install` 与 Linux mDNS 安装脚本都会尝试启用 linger，未生效时打印警告并继续安装/启动 unit；timer 只在用户会话期间运行。覆盖防火墙规则被清、mDNS 进程挂掉、上游改名这类无人提交也会发生的变化。
+
+**linger 的作用与边界**
+
+- 解决的问题：`gateway-kit-mdns.service` 与巡检 timer 都是 systemd user unit。默认最后一个用户会话退出时，systemd 停止 `user@<UID>.service`，mDNS 不再应答，timer 不再运行。`loginctl enable-linger <user>` 让该用户管理器在无登录会话时继续存在，这两个 unit 才能常驻。
+- 机制：`enable-linger` 在 `/var/lib/systemd/linger/<user>` 登记用户；systemd 在系统启动时启动对应用户管理器，并在会话结束后保留。它作用于该用户的所有 user unit，不改变 unit 内容。
+- 安装：两个安装入口都会尝试 `loginctl enable-linger`，该命令需要 root 或 polkit 授权；非交互 SSH 下通常失败。失败只影响常驻能力，unit 仍会被启用并启动。用 `loginctl show-user <user> -p Linger` 核对，`yes` 表示已常驻。
+- 边界一：linger 只覆盖“最后一个会话退出”，不覆盖“发行版停止”。`wsl --shutdown`、Windows 重启或 WSL 未启动时，整个发行版停止，mDNS 与 timer 都不运行；已启用的 unit 在下次 WSL 启动后由 linger 拉起。
+- 边界二：linger 不负责启动 WSL。Windows 开机后 WSL 未运行，mDNS 仍不可用；需要 mDNS 常驻时，另配 Windows 启动项或任务计划启动 WSL。
+- 边界三：巡检 timer 的 `Persistent=true` 只补跑错过的计划，不保证按时运行；WSL 长时间停机的时段没有巡检。
+- 关闭：`loginctl disable-linger <user>`，或停止并禁用对应的 user unit。
 
 ### 4.5 CLI 子命令
 

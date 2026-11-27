@@ -1,5 +1,6 @@
 """mDNS 名字清单、发布模式与应答器（pytest）。"""
 
+import os
 import socket
 import struct
 import subprocess
@@ -309,6 +310,50 @@ def test_install_scripts_parse():
             check=False,
         )
         assert result.returncode == 0, result.stderr
+
+
+def test_install_mdns_linux_continues_when_linger_fails(tmp_path):
+    host = tmp_path / "host"
+    (host / "gateway").mkdir(parents=True)
+    (host / "gateway" / "gateway").write_text("#!/bin/sh\n", encoding="utf-8")
+    (host / "gateway" / "machine.toml").write_text("schema = 1\n", encoding="utf-8")
+
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    log = tmp_path / "calls.log"
+    for name, body in {
+        "loginctl": 'echo "loginctl $@" >> "$CALL_LOG"\nexit 1\n',
+        "systemctl": 'echo "systemctl $@" >> "$CALL_LOG"\nexit 0\n',
+    }.items():
+        path = bin_dir / name
+        path.write_text("#!/bin/sh\n" + body, encoding="utf-8")
+        path.chmod(0o755)
+
+    env = os.environ.copy()
+    env.update(
+        {
+            "PATH": f"{bin_dir}:{env['PATH']}",
+            "CALL_LOG": str(log),
+            "XDG_CONFIG_HOME": str(tmp_path / "config"),
+            "HOME": str(tmp_path / "home"),
+            "USER": "tester",
+        }
+    )
+    result = subprocess.run(
+        ["bash", str(KIT_ROOT / "scripts" / "install-mdns-linux.sh"), str(host)],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert "警告" in result.stderr
+    unit = tmp_path / "config" / "systemd" / "user" / "gateway-kit-mdns.service"
+    assert unit.is_file()
+    calls = log.read_text(encoding="utf-8")
+    assert "loginctl enable-linger tester" in calls
+    assert "systemctl --user enable --now gateway-kit-mdns.service" in calls
 
 
 def test_unit_templates_have_placeholders():

@@ -27,7 +27,9 @@ Path(target).write_text(text.replace("@GATEWAY_WRAPPER@", wrapper), encoding="ut
 PY
 
 systemctl --user daemon-reload
-loginctl enable-linger "$USER"
+if ! loginctl enable-linger "$USER"; then
+  echo "警告：enable-linger 未生效；mDNS 只在用户会话期间运行" >&2
+fi
 systemctl --user enable --now gateway-kit-mdns.service
 echo "已安装 systemd user unit：$unit"
 systemctl --user --no-pager status gateway-kit-mdns.service || true
