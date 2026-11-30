@@ -6,4 +6,23 @@ here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 kit_root=$(cd -- "$here/.." && pwd)
 
 export PYTHONPATH="$kit_root/src${PYTHONPATH:+:$PYTHONPATH}"
-exec python3 -m gateway_kit.cli "$@"
+
+# launchd/systemd 的默认 PATH 可能先命中不带 tomllib 的系统 Python。
+# 优先使用显式指定，其次按 PATH、Homebrew、系统目录找第一个 Python >= 3.11。
+python="${GATEWAY_KIT_PYTHON:-}"
+if [ -z "$python" ]; then
+  for candidate in python3 /opt/homebrew/bin/python3 /usr/local/bin/python3 /usr/bin/python3; do
+    if command -v "$candidate" >/dev/null 2>&1 \
+       && "$candidate" -c 'import tomllib' >/dev/null 2>&1; then
+      python="$candidate"
+      break
+    fi
+  done
+fi
+
+if [ -z "$python" ]; then
+  echo "找不到 Python 3.11+（需要标准库 tomllib）；可用 GATEWAY_KIT_PYTHON 指定" >&2
+  exit 2
+fi
+
+exec "$python" -m gateway_kit.cli "$@"
