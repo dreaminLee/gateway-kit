@@ -374,11 +374,11 @@ machine.toml + machine.local.toml + services.d/*.toml
 ### 6.3 Caddy 生成规则
 
 - 全局：v1 `auto_https off`；未来 `tls = internal` 时改为按站点 `tls internal`。
-- 默认站点：`:<http_port>` 提供 `/health` 200（任何 Host）；`<label>.local`、`nav.hosts` 的 `<alias>.<label>.local` / `<alias>-<label>.local` 与 `machine.local.toml` 里的 LAN/VPN IP 返回导航页（VPN IP 未配置时省略）；其它 Host 返回 404。
+- 默认站点：`:<http_port>` 提供 `/health` 200（任何 Host）；`<label>.local`、`localhost`、`127.0.0.1`、`nav.hosts` 的 `<alias>.<label>.local` / `<alias>-<label>.local` 与 `machine.local.toml` 里的 LAN/VPN IP 返回导航页（VPN IP 未配置时省略）；其它 Host 返回 404。`localhost` / `127.0.0.1` 只用于本机访问导航页，不加入 mDNS。
 
 ```caddyfile
 :<http_port> {
-	@nav host <label>.local <alias>.<label>.local <alias>-<label>.local <LAN_IP> <VPN_IP>
+	@nav host <label>.local localhost 127.0.0.1 <alias>.<label>.local <alias>-<label>.local <LAN_IP> <VPN_IP>
 	handle /health {
 		respond "ok" 200
 	}
@@ -549,7 +549,7 @@ networks:
 
 - 每台机器一个独立页面，**不做跨机聚合**。
 - 纯静态、无后端、不鉴权；只读 `generated/www/`。
-- 入口：`http://<label>.local/`、`http://<LAN_IP>/`、`http://<VPN_IP>/`。
+- 入口：`http://<label>.local/`、`http://<LAN_IP>/`、`http://<VPN_IP>/`；本机可用 `http://localhost/` 与 `http://127.0.0.1/`。
 - 默认站点同时提供 `/health`（200 `ok`）。
 
 ### 7.2 生成

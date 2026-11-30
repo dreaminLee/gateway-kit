@@ -13,7 +13,7 @@ def test_main_site_has_health_nav_and_import(host):
 
     assert text.startswith("# H\n")
     assert "auto_https off" in text
-    assert "@nav host demo-host.local 192.0.2.10 192.0.2.11" in text
+    assert "@nav host demo-host.local localhost 127.0.0.1 192.0.2.10 192.0.2.11" in text
     assert "handle /health {" in text
     assert 'respond "ok" 200' in text
     assert 'respond "unknown host" 404' in text
@@ -28,8 +28,8 @@ def test_main_site_includes_nav_hosts(host):
     text = render_caddyfile(load(root), "# H")
 
     assert (
-        "@nav host demo-host.local gateway.demo-host.local "
-        "gateway-demo-host.local 192.0.2.10"
+        "@nav host demo-host.local localhost 127.0.0.1 "
+        "gateway.demo-host.local gateway-demo-host.local 192.0.2.10"
     ) in text
 
 
@@ -106,4 +106,4 @@ def test_main_site_without_lan_or_vpn(host):
         services={"app": service_toml("app", port=8088)},
     )
     text = render_caddyfile(load(root), "# H")
-    assert "@nav host demo-host.local\n" in text
+    assert "@nav host demo-host.local localhost 127.0.0.1\n" in text

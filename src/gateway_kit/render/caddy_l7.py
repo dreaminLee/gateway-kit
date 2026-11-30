@@ -12,7 +12,7 @@ TAB = "\t"
 
 def render_caddyfile(config: Config, header: str) -> str:
     machine = config.machine
-    nav_hosts = [f"{machine.label}.local"]
+    nav_hosts = [f"{machine.label}.local", "localhost", "127.0.0.1"]
     for alias in config.nav.hosts:
         nav_hosts.append(f"{alias}.{machine.label}.local")
         nav_hosts.append(f"{alias}-{machine.label}.local")
