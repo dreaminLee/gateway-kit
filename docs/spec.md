@@ -409,7 +409,7 @@ http://<slug>.<label>.local:<http_port>, http://<slug>-<label>.local:<http_port>
 }
 ```
 
-- C（`tls = "internal"` 时地址换成 `https://<LAN_IP>:<port>`，证书按该 IP 签发，并加 `tls internal`）：
+- C（`tls = "internal"` 时地址换成 `https://<LAN_IP>:<port>`、`https://127.0.0.1:<port>`、`https://localhost:<port>` 与 `https://<VPN_IP>:<port>`，证书按 IP/主机名签发，并加 `tls internal`）：
 
 ```caddyfile
 :<port> {
