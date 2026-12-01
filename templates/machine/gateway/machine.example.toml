@@ -4,7 +4,7 @@ schema = 1
 label     = ""            # 留空 = 运行时推导；建议显式写
 engine    = "caddy"       # v1 固定 caddy
 l4_engine = "none"        # none | nginx
-tls       = "off"         # v1 只支持 off
+tls       = "off"         # off | internal；internal 需 lan_ip 与客户端根证书
 mdns      = "auto"        # auto | per-name | wildcard | off
 http_port = 80
 https_port = 443
