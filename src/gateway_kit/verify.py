@@ -6,11 +6,14 @@ import ipaddress
 import platform
 import re
 import shlex
+import shutil
 import socket
 import ssl
 import subprocess
+import tempfile
 from dataclasses import dataclass
 from datetime import datetime
+from pathlib import Path
 from typing import TYPE_CHECKING
 from urllib.error import HTTPError, URLError
 from urllib.request import HTTPSHandler, ProxyHandler, Request, build_opener
@@ -60,10 +63,15 @@ def run_verify(
 ) -> VerifyResult:
     if target is not None and external is not None:
         raise GatewayError("--target 与 --external 不能同时使用")
-    rows = _local_rows(config, system or platform.system())
-    if target is not None:
-        _validate_target(target)
-        rows.extend(_target_rows(config, target))
+    ca = _fetch_ca(config) if config.machine.tls == "internal" else None
+    try:
+        rows = _local_rows(config, system or platform.system(), ca=ca)
+        if target is not None:
+            _validate_target(target)
+            rows.extend(_target_rows(config, target, ca=ca))
+    finally:
+        if ca is not None:
+            shutil.rmtree(ca.parent, ignore_errors=True)
     if external is not None:
         try:
             rows.extend(_external_rows(config, external))
@@ -114,7 +122,7 @@ def write_report(config: Config, result: VerifyResult) -> str:
     return str(path)
 
 
-def _local_rows(config: Config, system: str) -> list[Row]:
+def _local_rows(config: Config, system: str, ca: Path | None = None) -> list[Row]:
     machine = config.machine
     observation = "本机回环"
     rows: list[Row] = []
@@ -158,11 +166,11 @@ def _local_rows(config: Config, system: str) -> list[Row]:
                     False,
                 )
         rows.append(row)
-    rows.extend(_service_rows(config, observation, "127.0.0.1"))
+    rows.extend(_service_rows(config, observation, "127.0.0.1", ca=ca))
     return rows
 
 
-def _target_rows(config: Config, target: str) -> list[Row]:
+def _target_rows(config: Config, target: str, ca: Path | None = None) -> list[Row]:
     machine = config.machine
     observation = f"目标 {target}"
     rows = [
@@ -172,11 +180,13 @@ def _target_rows(config: Config, target: str) -> list[Row]:
             _http_url(target, machine.http_port, "/health"),
         )
     ]
-    rows.extend(_service_rows(config, observation, target))
+    rows.extend(_service_rows(config, observation, target, ca=ca))
     return rows
 
 
-def _service_rows(config: Config, observation: str, base: str) -> list[Row]:
+def _service_rows(
+    config: Config, observation: str, base: str, ca: Path | None = None
+) -> list[Row]:
     machine = config.machine
     rows: list[Row] = []
     internal = machine.tls == "internal"
@@ -191,6 +201,8 @@ def _service_rows(config: Config, observation: str, base: str) -> list[Row]:
                     observation,
                     f"A {service.slug}",
                     https_url(name_a, machine.https_port),
+                    resolve=f"{name_a}:{machine.https_port}:{base}",
+                    ca=ca,
                 )
             )
             rows.append(
@@ -198,6 +210,8 @@ def _service_rows(config: Config, observation: str, base: str) -> list[Row]:
                     observation,
                     f"B {service.slug}",
                     https_url(name_b, machine.https_port),
+                    resolve=f"{name_b}:{machine.https_port}:{base}",
+                    ca=ca,
                 )
             )
             rows.append(
@@ -354,8 +368,13 @@ def _http_row(
     host: str | None = None,
     connect_url: str | None = None,
     via: str | None = None,
+    resolve: str | None = None,
+    ca: Path | None = None,
 ) -> Row:
-    status, error = _http_status(connect_url or url, host)
+    if resolve is not None or ca is not None:
+        status, error = _curl_status(connect_url or url, resolve=resolve, ca=ca)
+    else:
+        status, error = _http_status(connect_url or url, host)
     if error is not None:
         result = error
         ok = False
@@ -377,6 +396,63 @@ def _http_row(
     if via is not None:
         result = f"{result}（via {via}）"
     return Row(observation, check, url, result, ok)
+
+
+def _fetch_ca(config: Config) -> Path | None:
+    """把导航页站点的 /ca.crt 取到临时文件，供 curl 校验证书链。"""
+    host = config.machine.lan_ip
+    if host is None:
+        return None
+    url = _http_url(host, config.machine.http_port, "/ca.crt")
+    directory = Path(tempfile.mkdtemp(prefix="gateway-kit-ca-"))
+    path = directory / "ca.crt"
+    try:
+        with _OPENER.open(url, timeout=HTTP_TIMEOUT) as response:
+            path.write_bytes(response.read())
+    except (URLError, OSError, TimeoutError):
+        shutil.rmtree(directory, ignore_errors=True)
+        return None
+    return path
+
+
+def _curl_status(
+    url: str,
+    *,
+    resolve: str | None = None,
+    ca: Path | None = None,
+) -> tuple[int | None, str | None]:
+    command = [
+        "curl",
+        "-sS",
+        "-o",
+        "/dev/null",
+        "-w",
+        "%{http_code}",
+        "--max-time",
+        str(HTTP_TIMEOUT),
+    ]
+    if resolve is not None:
+        command.extend(["--resolve", resolve])
+    if ca is not None:
+        command.extend(["--cacert", str(ca)])
+    else:
+        command.append("-k")
+    command.append(url)
+    try:
+        completed = subprocess.run(
+            command,
+            capture_output=True,
+            text=True,
+            timeout=HTTP_TIMEOUT + 2,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        return None, f"curl 失败：{exc}"
+    code = completed.stdout.strip()
+    if completed.returncode != 0 or not code.isdigit():
+        detail = completed.stderr.strip().splitlines()
+        return None, detail[-1] if detail else f"curl 退出码 {completed.returncode}"
+    return int(code), None
 
 
 def _http_status(url: str, host: str | None = None) -> tuple[int | None, str | None]:

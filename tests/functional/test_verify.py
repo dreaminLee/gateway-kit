@@ -283,3 +283,46 @@ def test_external_script_follows_tls_mode(host):
     assert '--resolve "$2:$https_port:$target"' in tls
     assert "curl -k" in tls
     assert '"https://$target:$1/"' in tls
+
+
+def test_tls_ab_rows_use_curl_resolve(host, monkeypatch):
+    root = host(
+        machine=machine_toml(tls="internal", https_port=8443, mdns="off"),
+        local=local_toml(lan_ip="192.0.2.10"),
+        services={"app": service_toml("app", port=8088)},
+    )
+    config = load(root)
+
+    calls = []
+
+    def fake_curl(url, *, resolve=None, ca=None):
+        calls.append((url, resolve, ca))
+        return 200, None
+
+    monkeypatch.setattr(verify, "_fetch_ca", lambda config: None)
+    monkeypatch.setattr(verify, "_curl_status", fake_curl)
+    monkeypatch.setattr(verify, "_tcp_status", lambda host, port: (True, "开放"))
+    monkeypatch.setattr(
+        verify, "_resolve_mdns", lambda name, config, system: ("192.0.2.10",)
+    )
+
+    result = run_verify(config, system="Linux")
+    rows = {row.check: row for row in result.rows}
+
+    assert rows["A app"].ok is True
+    assert rows["B app"].ok is True
+    resolved = [call for call in calls if call[1] is not None]
+    assert resolved[0][1] == "app.demo-host.local:8443:127.0.0.1"
+    assert resolved[1][1] == "app-demo-host.local:8443:127.0.0.1"
+
+
+def test_curl_status_returns_error_when_curl_fails(monkeypatch):
+    class Result:
+        returncode = 6
+        stdout = ""
+        stderr = "Could not resolve host: x\n"
+
+    monkeypatch.setattr(verify.subprocess, "run", lambda *a, **k: Result())
+    status, error = verify._curl_status("https://x/", resolve="x:443:127.0.0.1")
+    assert status is None
+    assert "Could not resolve host" in (error or "")

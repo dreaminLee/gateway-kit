@@ -537,7 +537,8 @@ networks:
 
 `gateway verify` 输出表格，检查：
 
-- 网关自身 `/health`（`<LAN_IP>:<http_port>` 与 `<label>.local`）。`tls = "internal"` 时 A/B/C 走 `https://`，探测忽略证书校验（只判可达）。`<label>.local` 无法通过系统 DNS 解析时，用 mDNS 解析出的地址加 Host 头重试，并在结果中标注 via。
+- 网关自身 `/health`（`<LAN_IP>:<http_port>` 与 `<label>.local`）。
+- `tls = "internal"` 时 A/B 用 `curl --resolve <name>:<https_port>:<base> --cacert <ca.crt>` 探测：连网关本身、SNI 取站点主机名、用内部 CA 校验证书链，因此不依赖观测机的名字解析，也顺带验证证书与主机名匹配。CA 通过 `<LAN_IP>:<http_port>/ca.crt` 取，取不到时退回 `-k`（只判可达）。C 仍按 IP 探测、只判可达。`<label>.local` 无法通过系统 DNS 解析时，用 mDNS 解析出的地址加 Host 头重试，并在结果中标注 via。
 - 每个 A/B：`curl -H "Host: ..." http://127.0.0.1:<http_port>/`；200 命中，404 表示该 Host 未声明，502 表示上游未起。
 - 每个 C：`curl http://127.0.0.1:<port>/` 或 TCP 连接；端口未声明时连接被拒。
 - 每个 L4：TCP connect（bash `/dev/tcp` 或 `nc`）。UDP 条目没有 TCP 握手，表中标为跳过，不计入失败。
