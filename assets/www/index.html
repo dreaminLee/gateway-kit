@@ -258,7 +258,7 @@
   function handle(card) {
     var port = Number(card.dataset.port);
     if (ipMode) {
-      var current = withHost(card.dataset.c, host);
+      var current = card.dataset.c;
       showEntry(card, "c", current);
       if (mixedContent(current)) { setStatus(card, "idle", "未探测"); return; }
       probe(current).then(function (ok) {

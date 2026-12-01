@@ -134,7 +134,10 @@ def test_tls_service_sites_use_hostname_and_ip(host):
     assert (
         "https://app.demo-host.local:8443, https://app-demo-host.local:8443 {" in text
     )
-    assert "https://192.0.2.10:8088 {" in text
+    assert (
+        "https://192.0.2.10:8088, https://127.0.0.1:8088, https://192.0.2.11:8088 {"
+        in text
+    )
     assert text.count("tls internal") == 2
 
 

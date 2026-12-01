@@ -44,6 +44,9 @@ def render_caddyfile(config: Config, header: str) -> str:
         "}",
         "",
         f":{machine.http_port} {{",
+        f"{TAB}log {{",
+        f"{TAB}{TAB}output stderr",
+        f"{TAB}}}",
         f"{TAB}@nav host {' '.join(nav_hosts)}",
         f"{TAB}handle /health {{",
         f'{TAB}{TAB}respond "ok" 200',
@@ -67,6 +70,9 @@ def render_caddyfile(config: Config, header: str) -> str:
                 "",
                 f"{', '.join(secure_hosts)} {{",
                 f"{TAB}tls internal",
+                f"{TAB}log {{",
+                f"{TAB}{TAB}output stderr",
+                f"{TAB}}}",
                 f"{TAB}handle /health {{",
                 f'{TAB}{TAB}respond "ok" 200',
                 f"{TAB}}}",
@@ -96,12 +102,15 @@ def render_service_site(config: Config, service: Service, header: str) -> str:
         suffix = "" if ab_port in (80, 443) else f":{ab_port}"
         primary = f"https://{service.slug}.{machine.label}.local{suffix}"
         alternate = f"https://{service.slug}-{machine.label}.local{suffix}"
-        c_address = f"https://{machine.lan_ip}:{port}"
+        hosts = [machine.lan_ip, "127.0.0.1"]
+        if machine.vpn_ip is not None:
+            hosts.append(machine.vpn_ip)
+        addresses = ", ".join(f"https://{host}:{port}" for host in hosts)
         tls = [f"{TAB}tls internal"]
     else:
         primary = f"http://{service.slug}.{machine.label}.local:{machine.http_port}"
         alternate = f"http://{service.slug}-{machine.label}.local:{machine.http_port}"
-        c_address = f":{port}"
+        addresses = f":{port}"
         tls = []
     handler = [f"{TAB}{line}" for line in _handler(service)]
 
@@ -115,7 +124,7 @@ def render_service_site(config: Config, service: Service, header: str) -> str:
         *handler,
         "}",
         "",
-        f"{c_address} {{",
+        f"{addresses} {{",
         f"{TAB}log {{",
         f"{TAB}{TAB}output stderr",
         f"{TAB}}}",
