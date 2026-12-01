@@ -136,3 +136,19 @@ def test_tls_service_sites_use_hostname_and_ip(host):
     )
     assert "https://192.0.2.10:8088 {" in text
     assert text.count("tls internal") == 2
+
+
+def test_tls_serves_nav_page_on_https_port(host):
+    config = load(_tls_host(host))
+    text = render_caddyfile(config, "# H")
+
+    assert (
+        "https://demo-host.local, https://localhost, https://127.0.0.1, "
+        "https://192.0.2.10, https://192.0.2.11 {" in text
+    )
+
+
+def test_off_mode_has_no_https_nav_site(host):
+    config = load(host(services={"app": service_toml("app", port=8088)}))
+    text = render_caddyfile(config, "# H")
+    assert "https://" not in text

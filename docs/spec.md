@@ -555,7 +555,7 @@ networks:
 
 - 每台机器一个独立页面，**不做跨机聚合**。
 - 纯静态、无后端、不鉴权；只读 `generated/www/`。
-- 入口：`http://<label>.local/`、`http://<LAN_IP>/`、`http://<VPN_IP>/`；本机可用 `http://localhost/` 与 `http://127.0.0.1/`。`tls = "internal"` 时导航页仍在 HTTP，服务链接改 `https://`。
+- 入口：`http://<label>.local/`、`http://<LAN_IP>/`、`http://<VPN_IP>/`；本机可用 `http://localhost/` 与 `http://127.0.0.1/`。`tls = "internal"` 时同一页面也挂在 `https_port` 上。`tls = "internal"` 时导航页仍在 HTTP，服务链接改 `https://`。
 - 默认站点同时提供 `/health`（200 `ok`）。
 
 ### 7.2 生成
@@ -687,6 +687,7 @@ IPv6：
 - `internal` 下各服务站点写 `tls internal`；全局 `auto_https` 从 `off` 换成 `disable_redirects`，否则内部 issuer 不签发（实测 `no certificate available`）。
 - IP 入口靠 `default_sni <lan_ip>` 兜底：浏览器访问 IP 字面量不发 SNI，没有它握手拿不到证书（实测 `SSL alert number 80`）。证书 SAN 就是该 IP，浏览器校验通过。
 - 根证书由导航页站点提供：`http://<LAN_IP>/ca.crt`（文件来自 `/data/caddy/pki/authorities/local/root.crt`）。
+- 导航页同时挂在 `https_port`：`https://<LAN_IP>/`、`https://<label>.local/` 等返回同一张页面，避免用户按 https 打开时得到空响应。
 
 ### 9.2 约束
 

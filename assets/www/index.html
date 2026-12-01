@@ -228,6 +228,10 @@
     return parsed.protocol + "//" + urlHost(target) +
       (parsed.port ? ":" + parsed.port : "") + "/";
   }
+  function mixedContent(url) {
+    return location.protocol === "https:" &&
+      new URL(url, location.href).protocol === "http:";
+  }
   function probe(url) {
     return new Promise(function (resolve) {
       var controller = new AbortController();
@@ -256,13 +260,13 @@
     if (ipMode) {
       var current = withHost(card.dataset.c, host);
       showEntry(card, "c", current);
-      if (https) { setStatus(card, "idle", "未探测"); return; }
+      if (mixedContent(current)) { setStatus(card, "idle", "未探测"); return; }
       probe(current).then(function (ok) {
         setStatus(card, ok ? "ok" : "bad", ok ? "可达" : "不可达");
       });
       return;
     }
-    if (https) {
+    if (mixedContent(card.dataset.a)) {
       showEntry(card, "b");
       setStatus(card, "idle", "未探测");
       return;

@@ -58,9 +58,33 @@ def render_caddyfile(config: Config, header: str) -> str:
         f'{TAB}{TAB}respond "unknown host" 404',
         f"{TAB}}}",
         "}",
-        "",
-        "import conf.d/*.caddyfile",
     ]
+
+    if internal:
+        secure_hosts = [f"https://{host}" for host in nav_hosts]
+        lines.extend(
+            [
+                "",
+                f"{', '.join(secure_hosts)} {{",
+                f"{TAB}tls internal",
+                f"{TAB}handle /health {{",
+                f'{TAB}{TAB}respond "ok" 200',
+                f"{TAB}}}",
+                f"{TAB}handle /ca.crt {{",
+                f"{TAB}{TAB}root * /data/caddy/pki/authorities/local",
+                f"{TAB}{TAB}rewrite * /root.crt",
+                f"{TAB}{TAB}file_server",
+                f"{TAB}}}",
+                f"{TAB}handle {{",
+                f"{TAB}{TAB}root * /srv",
+                f"{TAB}{TAB}try_files {{path}} /index.html",
+                f"{TAB}{TAB}file_server",
+                f"{TAB}}}",
+                "}",
+            ]
+        )
+
+    lines.extend(["", "import conf.d/*.caddyfile"])
     return "\n".join(lines) + "\n"
 
 
