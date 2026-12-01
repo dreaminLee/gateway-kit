@@ -140,3 +140,25 @@ def test_tls_publishes_https_port(host):
     config = load(host(machine=machine_toml(tls="internal", https_port=8443)))
     entries = firewall_entries(config)
     assert ("tcp", 8443) in entries
+
+
+def test_summary_vpn_entry_follows_tls(host):
+    from gateway_kit.render.summary import render_summary
+
+    services = {"app": service_toml("app", port=8088)}
+    off = load(
+        host(
+            local=local_toml(lan_ip="192.0.2.10", vpn_ip="192.0.2.11"),
+            services=services,
+        )
+    )
+    assert "C(vpn): http://192.0.2.11:8088/" in render_summary(off, "# H")
+
+    tls = load(
+        host(
+            machine=machine_toml(tls="internal", https_port=8443),
+            local=local_toml(lan_ip="192.0.2.10", vpn_ip="192.0.2.11"),
+            services=services,
+        )
+    )
+    assert "C(vpn): https://192.0.2.11:8088/" in render_summary(tls, "# H")

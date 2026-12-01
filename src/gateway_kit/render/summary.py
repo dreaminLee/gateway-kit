@@ -55,7 +55,12 @@ def render_summary(config: Config, header: str) -> str:
             c_host = machine.lan_ip or f"{label}.local"
             lines.append(f"  C: {http_url(c_host, port)}")
         if machine.vpn_ip is not None:
-            lines.append(f"  C(vpn): {http_url(machine.vpn_ip, port)}")
+            vpn_url = (
+                https_url(machine.vpn_ip, port)
+                if internal
+                else http_url(machine.vpn_ip, port)
+            )
+            lines.append(f"  C(vpn): {vpn_url}")
 
     direct = [service for service in enabled if service.direct_ports]
     if direct:
