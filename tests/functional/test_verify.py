@@ -259,3 +259,27 @@ def test_cli_verify_exit_codes(host, monkeypatch, capsys):
 def test_invalid_target():
     with pytest.raises(GatewayError):
         verify._validate_target("not-an-ip.")
+
+
+def test_external_script_follows_tls_mode(host):
+    from gateway_kit.verify import _external_script
+
+    plain = _external_script(
+        load(host(services={"app": service_toml("app", port=8088)})), "192.0.2.10"
+    )
+    assert ' -H "Host: $2"' in plain
+    assert "https://" not in plain
+
+    tls = _external_script(
+        load(
+            host(
+                machine=machine_toml(tls="internal", https_port=8443),
+                local=local_toml(lan_ip="192.0.2.10"),
+                services={"app": service_toml("app", port=8088)},
+            )
+        ),
+        "192.0.2.10",
+    )
+    assert '--resolve "$2:$https_port:$target"' in tls
+    assert "curl -k" in tls
+    assert '"https://$target:$1/"' in tls

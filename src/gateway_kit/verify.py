@@ -435,6 +435,7 @@ def _external_rows(config: Config, ssh_host: str) -> list[Row]:
 
     observation = f"观测机 {ssh_host}"
     machine = config.machine
+    internal = machine.tls == "internal"
     rows = [
         _external_http_row(
             observation,
@@ -450,7 +451,9 @@ def _external_rows(config: Config, ssh_host: str) -> list[Row]:
             _external_http_row(
                 observation,
                 f"A {service.slug}",
-                _http_url(target, machine.http_port, "/"),
+                https_url(f"{service.slug}.{machine.label}.local", machine.https_port)
+                if internal
+                else _http_url(target, machine.http_port, "/"),
                 values.get(f"a:{service.slug}"),
             )
         )
@@ -458,7 +461,9 @@ def _external_rows(config: Config, ssh_host: str) -> list[Row]:
             _external_http_row(
                 observation,
                 f"B {service.slug}",
-                _http_url(target, machine.http_port, "/"),
+                https_url(f"{service.slug}-{machine.label}.local", machine.https_port)
+                if internal
+                else _http_url(target, machine.http_port, "/"),
                 values.get(f"b:{service.slug}"),
             )
         )
@@ -466,7 +471,9 @@ def _external_rows(config: Config, ssh_host: str) -> list[Row]:
             _external_http_row(
                 observation,
                 f"C {service.slug}",
-                _http_url(target, config.service_ports[service.slug], "/"),
+                https_url(target, config.service_ports[service.slug])
+                if internal
+                else _http_url(target, config.service_ports[service.slug], "/"),
                 values.get(f"c:{service.slug}"),
             )
         )
@@ -532,30 +539,53 @@ def _external_http_row(
 
 def _external_script(config: Config, target: str) -> str:
     machine = config.machine
+    internal = machine.tls == "internal"
     lines = [
         "set -u",
         f"target={shlex.quote(target)}",
         f"http_port={machine.http_port}",
+        f"https_port={machine.https_port}",
+        # 内部 CA 在观测机上没有信任，探测只判可达，统一跳过证书校验
         "http() { curl -sS -o /dev/null -w '%{http_code}' --max-time 3"
         ' "http://$target:$http_port$1" 2>/dev/null || echo ERR; }',
-        "host_http() { curl -sS -o /dev/null -w '%{http_code}' --max-time 3"
-        ' -H "Host: $2" "http://$target:$http_port$1" 2>/dev/null || echo ERR; }',
-        "direct() { curl -sS -o /dev/null -w '%{http_code}' --max-time 3"
-        ' "http://$target:$1/" 2>/dev/null || echo ERR; }',
-        'tcp() { (exec 3<>"/dev/tcp/$target/$1") 2>/dev/null'
-        " && echo open || echo closed; }",
-        "printf 'health\\t%s\\n' \"$(http /health)\"",
     ]
+    if internal:
+        lines.extend(
+            [
+                "named() { curl -k -sS -o /dev/null -w '%{http_code}' --max-time 3"
+                ' --resolve "$2:$https_port:$target"'
+                ' "https://$2:$https_port/" 2>/dev/null || echo ERR; }',
+                "direct() { curl -k -sS -o /dev/null -w '%{http_code}' --max-time 3"
+                ' "https://$target:$1/" 2>/dev/null || echo ERR; }',
+            ]
+        )
+    else:
+        lines.extend(
+            [
+                "named() { curl -sS -o /dev/null -w '%{http_code}' --max-time 3"
+                ' -H "Host: $2" "http://$target:$http_port/" 2>/dev/null'
+                " || echo ERR; }",
+                "direct() { curl -sS -o /dev/null -w '%{http_code}' --max-time 3"
+                ' "http://$target:$1/" 2>/dev/null || echo ERR; }',
+            ]
+        )
+    lines.extend(
+        [
+            'tcp() { (exec 3<>"/dev/tcp/$target/$1") 2>/dev/null'
+            " && echo open || echo closed; }",
+            "printf 'health\\t%s\\n' \"$(http /health)\"",
+        ]
+    )
     for service in config.services:
         if not service.enabled:
             continue
         lines.append(
             f"printf 'a:{service.slug}\\t%s\\n' "
-            f'"$(host_http / {service.slug}.{machine.label}.local)"'
+            f'"$(named / {service.slug}.{machine.label}.local)"'
         )
         lines.append(
             f"printf 'b:{service.slug}\\t%s\\n' "
-            f'"$(host_http / {service.slug}-{machine.label}.local)"'
+            f'"$(named / {service.slug}-{machine.label}.local)"'
         )
         lines.append(
             f"printf 'c:{service.slug}\\t%s\\n' "
