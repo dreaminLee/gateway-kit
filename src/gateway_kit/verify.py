@@ -7,15 +7,17 @@ import platform
 import re
 import shlex
 import socket
+import ssl
 import subprocess
 from dataclasses import dataclass
 from datetime import datetime
 from typing import TYPE_CHECKING
 from urllib.error import HTTPError, URLError
-from urllib.request import ProxyHandler, Request, build_opener
+from urllib.request import HTTPSHandler, ProxyHandler, Request, build_opener
 
 from .errors import GatewayError
 from .mdns import build_query, read_names, response_ipv4
+from .render.urls import https_url
 
 if TYPE_CHECKING:
     from .config import Config, Service
@@ -23,7 +25,11 @@ if TYPE_CHECKING:
 HTTP_TIMEOUT = 3
 TCP_TIMEOUT = 2
 MDNS_TIMEOUT = 2
-_OPENER = build_opener(ProxyHandler({}))
+# 内部 CA 的证书链无法校验，verify 只判可达
+_UNVERIFIED = ssl.create_default_context()
+_UNVERIFIED.check_hostname = False
+_UNVERIFIED.verify_mode = ssl.CERT_NONE
+_OPENER = build_opener(ProxyHandler({}), HTTPSHandler(context=_UNVERIFIED))
 _IPV4 = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
 
 
@@ -173,36 +179,61 @@ def _target_rows(config: Config, target: str) -> list[Row]:
 def _service_rows(config: Config, observation: str, base: str) -> list[Row]:
     machine = config.machine
     rows: list[Row] = []
+    internal = machine.tls == "internal"
     for service in config.services:
         if not service.enabled:
             continue
-        rows.append(
-            _http_row(
-                observation,
-                f"A {service.slug}",
-                _http_url(base, machine.http_port, "/"),
-                host=f"{service.slug}.{machine.label}.local",
+        name_a = f"{service.slug}.{machine.label}.local"
+        name_b = f"{service.slug}-{machine.label}.local"
+        if internal:
+            rows.append(
+                _http_row(
+                    observation,
+                    f"A {service.slug}",
+                    https_url(name_a, machine.https_port),
+                )
             )
-        )
-        rows.append(
-            _http_row(
-                observation,
-                f"B {service.slug}",
-                _http_url(base, machine.http_port, "/"),
-                host=f"{service.slug}-{machine.label}.local",
+            rows.append(
+                _http_row(
+                    observation,
+                    f"B {service.slug}",
+                    https_url(name_b, machine.https_port),
+                )
             )
-        )
-        rows.append(
-            _http_row(
-                observation,
-                f"C {service.slug}",
-                _http_url(
-                    base,
-                    config.service_ports[service.slug],
-                    "/",
-                ),
+            rows.append(
+                _http_row(
+                    observation,
+                    f"C {service.slug}",
+                    https_url(
+                        machine.lan_ip or base,
+                        config.service_ports[service.slug],
+                    ),
+                )
             )
-        )
+        else:
+            rows.append(
+                _http_row(
+                    observation,
+                    f"A {service.slug}",
+                    _http_url(base, machine.http_port, "/"),
+                    host=name_a,
+                )
+            )
+            rows.append(
+                _http_row(
+                    observation,
+                    f"B {service.slug}",
+                    _http_url(base, machine.http_port, "/"),
+                    host=name_b,
+                )
+            )
+            rows.append(
+                _http_row(
+                    observation,
+                    f"C {service.slug}",
+                    _http_url(base, config.service_ports[service.slug], "/"),
+                )
+            )
         rows.extend(_l4_rows(observation, service, base))
     return rows
 

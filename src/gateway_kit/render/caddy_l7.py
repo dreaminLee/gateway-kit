@@ -21,10 +21,26 @@ def render_caddyfile(config: Config, header: str) -> str:
     if machine.vpn_ip is not None:
         nav_hosts.append(machine.vpn_ip)
 
+    internal = machine.tls == "internal"
+    global_lines = [
+        f"{TAB}auto_https {'disable_redirects' if internal else 'off'}",
+    ]
+    if internal and machine.lan_ip is not None:
+        global_lines.append(f"{TAB}default_sni {machine.lan_ip}")
+    ca_handler: list[str] = []
+    if internal:
+        ca_handler = [
+            f"{TAB}handle /ca.crt {{",
+            f"{TAB}{TAB}root * /data/caddy/pki/authorities/local",
+            f"{TAB}{TAB}rewrite * /root.crt",
+            f"{TAB}{TAB}file_server",
+            f"{TAB}}}",
+        ]
+
     lines = [
         header,
         "{",
-        f"{TAB}auto_https off",
+        *global_lines,
         "}",
         "",
         f":{machine.http_port} {{",
@@ -32,6 +48,7 @@ def render_caddyfile(config: Config, header: str) -> str:
         f"{TAB}handle /health {{",
         f'{TAB}{TAB}respond "ok" 200',
         f"{TAB}}}",
+        *ca_handler,
         f"{TAB}handle @nav {{",
         f"{TAB}{TAB}root * /srv",
         f"{TAB}{TAB}try_files {{path}} /index.html",
@@ -50,8 +67,18 @@ def render_caddyfile(config: Config, header: str) -> str:
 def render_service_site(config: Config, service: Service, header: str) -> str:
     machine = config.machine
     port = config.service_ports[service.slug]
-    primary = f"http://{service.slug}.{machine.label}.local:{machine.http_port}"
-    alternate = f"http://{service.slug}-{machine.label}.local:{machine.http_port}"
+    if machine.tls == "internal":
+        ab_port = machine.https_port
+        suffix = "" if ab_port in (80, 443) else f":{ab_port}"
+        primary = f"https://{service.slug}.{machine.label}.local{suffix}"
+        alternate = f"https://{service.slug}-{machine.label}.local{suffix}"
+        c_address = f"https://{machine.lan_ip}:{port}"
+        tls = [f"{TAB}tls internal"]
+    else:
+        primary = f"http://{service.slug}.{machine.label}.local:{machine.http_port}"
+        alternate = f"http://{service.slug}-{machine.label}.local:{machine.http_port}"
+        c_address = f":{port}"
+        tls = []
     handler = [f"{TAB}{line}" for line in _handler(service)]
 
     lines = [
@@ -60,13 +87,15 @@ def render_service_site(config: Config, service: Service, header: str) -> str:
         f"{TAB}log {{",
         f"{TAB}{TAB}output stderr",
         f"{TAB}}}",
+        *tls,
         *handler,
         "}",
         "",
-        f":{port} {{",
+        f"{c_address} {{",
         f"{TAB}log {{",
         f"{TAB}{TAB}output stderr",
         f"{TAB}}}",
+        *tls,
         *handler,
         "}",
     ]

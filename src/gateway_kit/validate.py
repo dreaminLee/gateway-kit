@@ -116,8 +116,11 @@ def check_cidr(value: str, what: str, where: str) -> str:
 def validate_config(config: Config) -> None:
     machine = config.machine
 
-    if machine.tls == "internal":
-        _error("machine.toml", 'tls = "internal" 在 v1 未实现，保持 "off"')
+    if machine.tls == "internal" and machine.lan_ip is None:
+        _error(
+            "machine.local.toml",
+            'tls = "internal" 需要 lan_ip：IP 入口的证书与 default_sni 都按它生成',
+        )
 
     for alias in config.nav.hosts:
         combined = f"{alias}-{machine.label}"

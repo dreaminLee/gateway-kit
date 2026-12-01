@@ -35,6 +35,8 @@ def render_compose(config: Config, header: str) -> str:
         "    ports:",
         f"      - {_quote(_port_map(machine.http_port))}",
     ]
+    if machine.tls == "internal":
+        lines.append(f"      - {_quote(_port_map(machine.https_port))}")
     for service in enabled:
         port = config.service_ports[service.slug]
         lines.append(f"      - {_quote(_port_map(port))}")

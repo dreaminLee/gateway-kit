@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from .urls import http_url
+from .urls import http_url, https_url
 
 if TYPE_CHECKING:
     from ..config import Config
@@ -36,13 +36,24 @@ def render_summary(config: Config, header: str) -> str:
         return "\n".join(lines) + "\n"
 
     lines.append("")
+    internal = machine.tls == "internal"
     for service in enabled:
         port = config.service_ports[service.slug]
         lines.append(f"{service.slug}:")
-        lines.append(f"  A: {http_url(f'{service.slug}.{label}.local', http_port)}")
-        lines.append(f"  B: {http_url(f'{service.slug}-{label}.local', http_port)}")
-        c_host = machine.lan_ip or f"{label}.local"
-        lines.append(f"  C: {http_url(c_host, port)}")
+        if internal:
+            lines.append(
+                f"  A: {https_url(f'{service.slug}.{label}.local', machine.https_port)}"
+            )
+            lines.append(
+                f"  B: {https_url(f'{service.slug}-{label}.local', machine.https_port)}"
+            )
+            c_host = machine.lan_ip or f"{label}.local"
+            lines.append(f"  C: {https_url(c_host, port)}")
+        else:
+            lines.append(f"  A: {http_url(f'{service.slug}.{label}.local', http_port)}")
+            lines.append(f"  B: {http_url(f'{service.slug}-{label}.local', http_port)}")
+            c_host = machine.lan_ip or f"{label}.local"
+            lines.append(f"  C: {http_url(c_host, port)}")
         if machine.vpn_ip is not None:
             lines.append(f"  C(vpn): {http_url(machine.vpn_ip, port)}")
 

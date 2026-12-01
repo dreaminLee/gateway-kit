@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING
 
 from ..errors import GatewayError
 from ..paths import KIT_ROOT
-from .urls import display_url, http_url
+from .urls import display_url, http_url, https_url
 
 if TYPE_CHECKING:
     from ..config import Config, Service
@@ -120,6 +120,18 @@ def _entries(config: Config, updated: Mapping[str, str]) -> list[dict[str, objec
             continue
         port = config.service_ports[service.slug]
         c_host = config.machine.lan_ip or f"{label}.local"
+        if config.machine.tls == "internal":
+            a_url = https_url(
+                f"{service.slug}.{label}.local", config.machine.https_port
+            )
+            b_url = https_url(
+                f"{service.slug}-{label}.local", config.machine.https_port
+            )
+            c_url = https_url(c_host, port)
+        else:
+            a_url = http_url(f"{service.slug}.{label}.local", http_port)
+            b_url = http_url(f"{service.slug}-{label}.local", http_port)
+            c_url = http_url(c_host, port)
         entries.append(
             {
                 "slug": service.slug,
@@ -129,9 +141,9 @@ def _entries(config: Config, updated: Mapping[str, str]) -> list[dict[str, objec
                 "port": port,
                 "nav": service.nav,
                 "updated": updated.get(service.slug, ""),
-                "a": http_url(f"{service.slug}.{label}.local", http_port),
-                "b": http_url(f"{service.slug}-{label}.local", http_port),
-                "c": http_url(c_host, port),
+                "a": a_url,
+                "b": b_url,
+                "c": c_url,
             }
         )
     entries.sort(key=lambda entry: str(entry["slug"]))
@@ -154,7 +166,8 @@ def _card(entry: Mapping[str, object]) -> str:
     return "\n".join(
         [
             f'<article class="card" data-slug="{slug}" data-port="{port}"'
-            f' data-a="{a}" data-b="{b}" data-updated="{updated}">',
+            f' data-a="{a}" data-b="{b}" data-c="{c}"'
+            f' data-updated="{updated}">',
             '  <div class="card-top">',
             f'    <div class="icon" aria-hidden="true">{icon}</div>',
             '    <div class="info">',

@@ -311,7 +311,7 @@ enabled = true
 - `l4` 要求 `machine.l4_engine = "nginx"`；`l4_engine = "none"` 时提示改用 `direct_ports`。
 - 同一服务声明 `l4` 与 `direct_ports` 时校验报错；同一台机器的不同服务可分别选 `l4` 或 `direct_ports`，两种并存合法。
 - `l4_engine = "nginx"` 但没有 `l4` 条目：合法，不生成/不启动 nginx-l4。
-- `tls = "internal"` 在 v1 直接报错（保留字段，未实现）。
+- `tls` 只接受 `off` / `internal`；`internal` 要求 `machine.local.toml` 有 `lan_ip`（IP 入口的证书与 `default_sni` 都按它生成）。
 - `root` 必须是已存在目录；`api` 前缀不得重复、不得以 `/` 结尾；每个前缀按 `<prefix>*` 渲染。
 - `machine.local.toml` 缺 `[l4_allow]` 节时不渲染 `allow/deny`，`summary.txt` 标注「未配置来源限制」；节存在但 `lan` 与 `vpn` 都是空数组时报错。
 - `<slug>`、`<label>`、`<slug>-<label>` 各是单个 DNS label，均不得超过 63 字节（RFC 1035 的 label 长度上限）；超限报错并提示缩短 label。
@@ -373,7 +373,7 @@ machine.toml + machine.local.toml + services.d/*.toml
 
 ### 6.3 Caddy 生成规则
 
-- 全局：v1 `auto_https off`；未来 `tls = internal` 时改为按站点 `tls internal`。
+- 全局：`tls = "off"` 时 `auto_https off`；`tls = "internal"` 时改为 `auto_https disable_redirects` 并写 `default_sni <lan_ip>`（浏览器访问 IP 字面量不发 SNI，没有它握手拿不到证书）。
 - 默认站点：`:<http_port>` 提供 `/health` 200（任何 Host）；`<label>.local`、`localhost`、`127.0.0.1`、`nav.hosts` 的 `<alias>.<label>.local` / `<alias>-<label>.local` 与 `machine.local.toml` 里的 LAN/VPN IP 返回导航页（VPN IP 未配置时省略）；其它 Host 返回 404。`localhost` / `127.0.0.1` 只用于本机访问导航页，不加入 mDNS。
 
 ```caddyfile
@@ -381,6 +381,11 @@ machine.toml + machine.local.toml + services.d/*.toml
 	@nav host <label>.local localhost 127.0.0.1 <alias>.<label>.local <alias>-<label>.local <LAN_IP> <VPN_IP>
 	handle /health {
 		respond "ok" 200
+	}
+	handle /ca.crt {                    # 仅 tls = internal
+		root * /data/caddy/pki/authorities/local
+		rewrite * /root.crt
+		file_server
 	}
 	handle @nav {
 		root * /srv
@@ -393,7 +398,7 @@ machine.toml + machine.local.toml + services.d/*.toml
 }
 ```
 
-- A/B：
+- A/B（`tls = "internal"` 时地址换成 `https://`、端口取 `https_port`，并加一行 `tls internal`）：
 
 ```caddyfile
 http://<slug>.<label>.local:<http_port>, http://<slug>-<label>.local:<http_port> {
@@ -404,7 +409,7 @@ http://<slug>.<label>.local:<http_port>, http://<slug>-<label>.local:<http_port>
 }
 ```
 
-- C：
+- C（`tls = "internal"` 时地址换成 `https://<LAN_IP>:<port>`，证书按该 IP 签发，并加 `tls internal`）：
 
 ```caddyfile
 :<port> {
@@ -476,6 +481,7 @@ services:
     restart: unless-stopped
     ports:
       - "<http_port>:<http_port>"
+      # + tls = internal 时 <https_port>:<https_port>
       # + 每个服务的 C 形态端口
     volumes:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
@@ -531,7 +537,7 @@ networks:
 
 `gateway verify` 输出表格，检查：
 
-- 网关自身 `/health`（`<LAN_IP>:<http_port>` 与 `<label>.local`）。`<label>.local` 无法通过系统 DNS 解析时，用 mDNS 解析出的地址加 Host 头重试，并在结果中标注 via。
+- 网关自身 `/health`（`<LAN_IP>:<http_port>` 与 `<label>.local`）。`tls = "internal"` 时 A/B/C 走 `https://`，探测忽略证书校验（只判可达）。`<label>.local` 无法通过系统 DNS 解析时，用 mDNS 解析出的地址加 Host 头重试，并在结果中标注 via。
 - 每个 A/B：`curl -H "Host: ..." http://127.0.0.1:<http_port>/`；200 命中，404 表示该 Host 未声明，502 表示上游未起。
 - 每个 C：`curl http://127.0.0.1:<port>/` 或 TCP 连接；端口未声明时连接被拒。
 - 每个 L4：TCP connect（bash `/dev/tcp` 或 `nc`）。UDP 条目没有 TCP 握手，表中标为跳过，不计入失败。
@@ -549,7 +555,7 @@ networks:
 
 - 每台机器一个独立页面，**不做跨机聚合**。
 - 纯静态、无后端、不鉴权；只读 `generated/www/`。
-- 入口：`http://<label>.local/`、`http://<LAN_IP>/`、`http://<VPN_IP>/`；本机可用 `http://localhost/` 与 `http://127.0.0.1/`。
+- 入口：`http://<label>.local/`、`http://<LAN_IP>/`、`http://<VPN_IP>/`；本机可用 `http://localhost/` 与 `http://127.0.0.1/`。`tls = "internal"` 时导航页仍在 HTTP，服务链接改 `https://`。
 - 默认站点同时提供 `/health`（200 `ok`）。
 
 ### 7.2 生成
@@ -671,24 +677,28 @@ IPv6：
 
 ## 9. HTTPS
 
-### 9.1 v1
+### 9.1 两个模式
 
-- `tls = "off"`；`auto_https off`；只监听 `http_port`（默认 80）。
-- 理由：LAN + OpenVPN 已加密；内部 CA 要逐设备装根证书；电视/IoT 装不了；
-  C 形态（IP:port）无法可靠使用受信任证书；混合内容会让导航页探测失效。
+| `tls` | 监听 | 入口 | 客户端要求 |
+| --- | --- | --- | --- |
+| `off`（默认） | `http_port` + 每个服务一个端口 | `http://` A/B/C | 无 |
+| `internal` | `http_port`（导航页）+ `https_port` + 每个服务一个端口 | `https://` A/B/C | 装一次根证书 |
 
-### 9.2 未来开关
+- `internal` 下各服务站点写 `tls internal`；全局 `auto_https` 从 `off` 换成 `disable_redirects`，否则内部 issuer 不签发（实测 `no certificate available`）。
+- IP 入口靠 `default_sni <lan_ip>` 兜底：浏览器访问 IP 字面量不发 SNI，没有它握手拿不到证书（实测 `SSL alert number 80`）。证书 SAN 就是该 IP，浏览器校验通过。
+- 根证书由导航页站点提供：`http://<LAN_IP>/ca.crt`（文件来自 `/data/caddy/pki/authorities/local/root.crt`）。
 
-- `tls = "internal"`：Caddy 对 A/B 站点自动签发；客户端安装根证书。
-- 只对 A/B 开；C 形态与导航页保持 HTTP；不做 `http_port`→`https_port` 跳转；不开 HSTS。
-- 根证书通过 `http://<label>.local/ca.crt` 提供下载（证书本身可公开）。
-- nginx-l4 不参与 TLS；若某个 L4 服务需要 TLS，后续单独评估 `stream` + `ssl`。
+### 9.2 约束
+
+- 证书与 `default_sni` 都写死 `lan_ip`：地址变化后 IP 入口会报证书不匹配，导航页对新 IP 返回 404；改 `lan_ip` 后重新 `render` + 重建容器即可恢复。用 DHCP 保留可避免。
+- `default_sni` 是全局单值：IP 入口只能覆盖一个 IP。
+- 主机名入口的证书与 IP 无关，mDNS 记录变化不影响。
+- nginx-l4 不参与 TLS。
 
 ### 9.3 明确不做
 
-- 不为 `.local` 申请公网证书。
-- 不对 IP 签发/使用证书。
-- 不在 v1 做 HSTS/强制跳转。
+- 不为 `.local` 申请公网证书；不做 DNS-01。
+- 不做 HSTS 与 `http_port`→`https_port` 跳转。
 
 ## 10. 安全与运维
 
@@ -706,7 +716,7 @@ IPv6：
 
 ### 10.3 防火墙
 
-- 所有对外端口（`http_port`、C 端口、l4、direct_ports）都要放行。
+- 所有对外端口（`http_port`、`https_port`（internal 时）、C 端口、l4、direct_ports）都要放行。
 - WSL mirrored：Windows 侧用 `New-NetFirewallHyperVRule` 放行；Docker 只在容器首次创建时自动加规则，
   后来新增端口不会补。部署后执行 `generated/firewall.ps1`。
 - 脚本在 Windows 侧管理员 PowerShell 里运行；WSL 内的 SSH 会话是普通用户（`IsInRole Administrator` 为 False），脚本启动时检查

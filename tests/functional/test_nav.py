@@ -271,3 +271,16 @@ def test_no_js_keeps_two_links(host):
     assert page.count('data-candidate="c"') == 1
     assert 'data-candidate="c" href=' in page
     assert "hidden>" in page
+
+
+def test_tls_links_use_https(host):
+    _, files = _files(
+        host,
+        machine=machine_toml(tls="internal", https_port=443),
+        local=local_toml(lan_ip="192.0.2.10"),
+        services={"app": service_toml("app", port=8088)},
+    )
+    page = files["www/index.html"]
+
+    assert 'data-a="https://app.demo-host.local/"' in page
+    assert 'data-c="https://192.0.2.10:8088/"' in page

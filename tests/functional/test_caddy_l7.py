@@ -107,3 +107,32 @@ def test_main_site_without_lan_or_vpn(host):
     )
     text = render_caddyfile(load(root), "# H")
     assert "@nav host demo-host.local localhost 127.0.0.1\n" in text
+
+
+def _tls_host(host, https_port=8443):
+    return host(
+        machine=machine_toml(tls="internal", https_port=https_port),
+        local=local_toml(lan_ip="192.0.2.10", vpn_ip="192.0.2.11"),
+        services={"app": service_toml("app", port=8088)},
+    )
+
+
+def test_tls_global_options_and_ca_endpoint(host):
+    config = load(_tls_host(host))
+    text = render_caddyfile(config, "# H")
+
+    assert "auto_https disable_redirects" in text
+    assert "auto_https off" not in text
+    assert "default_sni 192.0.2.10" in text
+    assert "handle /ca.crt {" in text
+
+
+def test_tls_service_sites_use_hostname_and_ip(host):
+    config = load(_tls_host(host))
+    text = render_service_site(config, config.services[0], "# H")
+
+    assert (
+        "https://app.demo-host.local:8443, https://app-demo-host.local:8443 {" in text
+    )
+    assert "https://192.0.2.10:8088 {" in text
+    assert text.count("tls internal") == 2

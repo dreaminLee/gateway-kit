@@ -223,12 +223,10 @@
     if (value.indexOf(":") !== -1 && value.charAt(0) !== "[") { return "[" + value + "]"; }
     return value;
   }
-  function httpUrl(name, port) {
-    return "http://" + urlHost(name) + (port === 80 ? "" : ":" + port) + "/";
-  }
-  function probeUrl(link, port) {
-    var parsed = new URL(link, location.href);
-    return httpUrl(parsed.hostname, port);
+  function withHost(url, target) {
+    var parsed = new URL(url, location.href);
+    return parsed.protocol + "//" + urlHost(target) +
+      (parsed.port ? ":" + parsed.port : "") + "/";
   }
   function probe(url) {
     return new Promise(function (resolve) {
@@ -256,7 +254,7 @@
   function handle(card) {
     var port = Number(card.dataset.port);
     if (ipMode) {
-      var current = httpUrl(host, port);
+      var current = withHost(card.dataset.c, host);
       showEntry(card, "c", current);
       if (https) { setStatus(card, "idle", "未探测"); return; }
       probe(current).then(function (ok) {
@@ -270,8 +268,8 @@
       return;
     }
     Promise.all([
-      probe(probeUrl(card.dataset.a, port)),
-      probe(probeUrl(card.dataset.b, port))
+      probe(card.dataset.a),
+      probe(card.dataset.b)
     ]).then(function (results) {
       if (results[0] && !results[1]) {
         showEntry(card, "a");

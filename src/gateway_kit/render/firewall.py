@@ -10,6 +10,8 @@ if TYPE_CHECKING:
 
 def firewall_entries(config: Config) -> tuple[tuple[str, int], ...]:
     entries: set[tuple[str, int]] = {("tcp", config.machine.http_port)}
+    if config.machine.tls == "internal":
+        entries.add(("tcp", config.machine.https_port))
     for service in config.services:
         if not service.enabled:
             continue

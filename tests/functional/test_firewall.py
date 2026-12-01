@@ -134,3 +134,9 @@ def test_ps1_whatif_is_available(host):
     text = render_firewall_ps1(_config(host), "# H")
     assert "SupportsShouldProcess = $true" in text
     assert "ShouldProcess" in text
+
+
+def test_tls_publishes_https_port(host):
+    config = load(host(machine=machine_toml(tls="internal", https_port=8443)))
+    entries = firewall_entries(config)
+    assert ("tcp", 8443) in entries
