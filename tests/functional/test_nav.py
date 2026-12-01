@@ -286,7 +286,7 @@ def test_tls_links_use_https(host):
     assert 'data-c="https://192.0.2.10:8088/"' in page
 
 
-def test_vpn_visitors_get_vpn_ip_links(host):
+def test_local_and_vpn_visitors_get_current_host_links(host):
     _, files = _files(
         host,
         local=local_toml(lan_ip="192.0.2.10", vpn_ip="192.0.2.11"),
@@ -294,5 +294,6 @@ def test_vpn_visitors_get_vpn_ip_links(host):
     )
     page = files["www/index.html"]
 
-    assert 'data-vpn-ip="192.0.2.11"' in page
-    assert "cUrl" in page
+    assert 'host === "localhost"' in page
+    assert 'host.slice(-10) === ".localhost"' in page
+    assert "return withHost(card.dataset.c, host);" in page

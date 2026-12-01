@@ -87,10 +87,6 @@ def render_nav_files(
         "{{LOGO}}": logo,
         "{{CUSTOM_CSS}}": custom_css,
         "{{SERVICES_JSON}}": _inline_json(page_data),
-        "{{PAGE_IP}}": (
-            f'data-lan-ip="{html.escape(config.machine.lan_ip or "", quote=True)}"'
-            f' data-vpn-ip="{html.escape(config.machine.vpn_ip or "", quote=True)}"'
-        ),
         "{{CARDS}}": cards,
         "{{EMPTY}}": empty,
     }
