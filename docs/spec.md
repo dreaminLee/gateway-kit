@@ -22,7 +22,7 @@
 - 不做跨机聚合页面；每台机器独立。
 - 不做服务发现/编排；服务仍由各自的 compose 栈管理。
 - 不做公网暴露、ACME、DNS-01。
-- v1 只监听 `http_port`，`tls` 字段留给后续版本。
+- TLS 只支持 `tls = "internal"`（Caddy 内部 CA）：要显式开启，客户端逐台装根证书；不做公共 CA、ACME、DNS-01。
 - 不实现 `caddy-l4` 实验插件。
 - 不要求所有端口经过网关；L4 默认直连，少量可选的 nginx-l4 收口。
 
@@ -33,7 +33,7 @@
 | D1 | HTTP 网关用 **Caddy** | 主机名路由、内置 CA、宿主别名解析、模板短；已有机器在用 |
 | D2 | L4 用 **可选 nginx-l4 sidecar**，仅在需要集中管理的机器启用 | 官方镜像、原生 `stream`、可按客户端 IP 做 `allow/deny`；避免实验性 caddy-l4 |
 | D3 | 其余 L4 端口用 `direct_ports` 由服务直连 | 端口少且稳定，少一个容器；吞吐类服务不进网关 |
-| D4 | v1 **不开 HTTPS**，只保留开关 | LAN + OpenVPN；内部 CA 的客户端信任成本高；C 形态与 IP 证书冲突 |
+| D4 | TLS 可选：`tls = "internal"`，开启后 A/B 与 C 都走 HTTPS | 内部 CA 免域名；IP 入口靠 `default_sni` 匹配 IP 证书（浏览器对 IP 不发 SNI）；代价是每设备装根证书、证书绑定 `lan_ip` |
 | D5 | 网关不重写路径前缀 | 部分应用硬编码根路径；主机名方案更可靠 |
 | D6 | 导航页**不做跨机聚合** | 每机独立，避免单点与额外 CORS |
 | D7 | 状态点只判定**网络可达** | `no-cors` 读不到 502/401；不引入 sidecar |
@@ -240,7 +240,7 @@ schema = 1
 label     = ""            # 留空 = 运行时推导；建议显式写
 engine    = "caddy"       # v1 固定 caddy
 l4_engine = "none"        # none | nginx（仅需要 L4 收口的机器设 nginx）
-tls       = "off"         # off | internal（v1 默认 off）
+tls       = "off"         # off | internal；internal 需 lan_ip 且客户端装根证书
 mdns      = "auto"        # auto | per-name | wildcard | off
 http_port = 80
 https_port = 443
