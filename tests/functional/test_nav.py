@@ -284,3 +284,15 @@ def test_tls_links_use_https(host):
 
     assert 'data-a="https://app.demo-host.local/"' in page
     assert 'data-c="https://192.0.2.10:8088/"' in page
+
+
+def test_vpn_visitors_get_vpn_ip_links(host):
+    _, files = _files(
+        host,
+        local=local_toml(lan_ip="192.0.2.10", vpn_ip="192.0.2.11"),
+        services={"app": service_toml("app", port=8088)},
+    )
+    page = files["www/index.html"]
+
+    assert 'data-vpn-ip="192.0.2.11"' in page
+    assert "cUrl" in page

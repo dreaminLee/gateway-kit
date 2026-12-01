@@ -181,7 +181,7 @@
 </header>
 
 <div class="wrap">
-  <main class="grid" id="cards">
+  <main class="grid" id="cards" {{PAGE_IP}}>
 {{CARDS}}
   </main>
 
@@ -204,6 +204,8 @@
   var dark = document.getElementById("theme-dark");
   var IPV4 = /^\d{1,3}(?:\.\d{1,3}){3}$/;
   var host = location.hostname;
+  var grid = document.getElementById("cards");
+  var vpnIp = (grid && grid.dataset.vpnIp) || "";
   var ipMode = IPV4.test(host) || host.indexOf(":") !== -1;
   var https = location.protocol === "https:";
 
@@ -232,6 +234,12 @@
     return location.protocol === "https:" &&
       new URL(url, location.href).protocol === "http:";
   }
+  function cUrl(card) {
+    // VPN 客户端拿不到 LAN IP 的证书，按访问地址改写主机名
+    return vpnIp && host === vpnIp
+      ? withHost(card.dataset.c, vpnIp)
+      : card.dataset.c;
+  }
   function probe(url) {
     return new Promise(function (resolve) {
       var controller = new AbortController();
@@ -258,7 +266,7 @@
   function handle(card) {
     var port = Number(card.dataset.port);
     if (ipMode) {
-      var current = card.dataset.c;
+      var current = cUrl(card);
       showEntry(card, "c", current);
       if (mixedContent(current)) { setStatus(card, "idle", "未探测"); return; }
       probe(current).then(function (ok) {
