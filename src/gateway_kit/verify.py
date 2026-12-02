@@ -225,6 +225,7 @@ def _service_rows(
                         machine.lan_ip or base,
                         config.service_ports[service.slug],
                     ),
+                    ca=ca,
                     expect_login=gated,
                 )
             )
