@@ -773,6 +773,36 @@ IPv6：
 - nginx-l4：`stream` 的 `access_log /dev/stdout`，含客户端地址、上游、字节数、时长。
 - 请求明细以容器日志为准；`verify` 覆盖连接层，e2e 覆盖页面交互。
 
+### 10.8 会话鉴权服务
+
+`auth = "session"` 的站点由渲染器生成的 `generated/auth/app.py` 提供鉴权，挂载在各站点的 `/_auth/` 前缀下；Caddy 用 `uri strip_prefix /_auth` 去掉前缀后转发，所以到达服务的是 `/check`、`/login`、`/logout`。服务只依赖标准库，镜像为固定 digest 的 `python:3.12-alpine`，源码只读挂载到 `/app/app.py`。
+
+**接口**
+
+| 方法与路径 | 用途 | 成功 | 失败 |
+| --- | --- | --- | --- |
+| `GET /check` | Caddy 每个请求的前置校验 | `200` + `Remote-User`；剩余有效期不足一半时附新的 `Set-Cookie` | `302`，`Location: /_auth/login?next=<原路径>` |
+| `GET /login` | 登录页，`next` 查询参数回填 | `200 text/html` | — |
+| `POST /login` | 表单 `username`、`password`、`next` | `302` 到 `next` + 会话 cookie | `403` 错误页 |
+| `GET /logout` | 退出 | `302` 到 `/` + 清除 cookie | — |
+
+**请求头**：`Cookie: app_session=<token>`；`X-Forwarded-Uri`（Caddy 注入，未登录时拼进 `next`）。
+
+**响应头**：
+
+- `Remote-User`：登录用户名，Caddy 写到上游请求头；客户端伪造的同名头会被先删除再覆盖。
+- `Set-Cookie: app_session=<token>; Path=/; Max-Age=<ttl>; HttpOnly; SameSite=Lax[; Secure]`
+  不带 `Domain`，绑定当前主机；cookie 不区分端口，因此同一主机的所有服务共享一次登录。`Secure` 由 `AUTH_SECURE` 控制，TLS 部署必须开启。
+
+**令牌**：`base64url("<user>|<expiry>|<hmac-sha256(secret, ...)>")`，无状态。
+
+- 滑动续期：`/check` 发现剩余不足 `ttl/2` 时重签并下发，由 Caddy 的手工 `route` 把 2xx 的 `Set-Cookie` 带回浏览器（`forward_auth` 会丢弃该头）。
+- 登出只清客户端 cookie，令牌在过期前仍有效；要让全部会话立即失效，换 `AUTH_SECRET`。
+
+**环境变量**：`AUTH_USERS`（逗号分隔的 `用户名:pbkdf2_sha256$...`，用 `gateway auth-hash` 生成）、`AUTH_SECRET`（≥16 字符）、`AUTH_TTL`（默认 604800 秒）、`AUTH_SECURE`（默认 `1`）。
+
+**边界**：不代理业务流量、不接触请求体；口令用 PBKDF2-HMAC-SHA256（20 万次迭代）；登录失败不区分「用户不存在」与「口令错」，也没有失败次数限制——防爆破放在网络层。
+
 ## 11. 验收标准
 
 ### 功能

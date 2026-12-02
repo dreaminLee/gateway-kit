@@ -1,7 +1,8 @@
-"""同源会话鉴权服务：登录页 + host-only cookie。
+"""同源会话鉴权服务：口令校验 + host-only cookie。
 
-由 gateway-kit 渲染到主机仓库的 generated/auth/app.py，在容器里以
-`python /app/app.py` 运行。只依赖标准库，可单独 `python -m gateway_auth.app` 启动。
+由 gateway-kit 渲染到主机仓库的 `generated/auth/app.py`，在容器里以
+`python /app/app.py` 运行；只依赖标准库，也能单独 `python -m gateway_auth.app` 启动。
+接口契约见规格说明里「会话鉴权服务」一节。
 """
 
 from __future__ import annotations
