@@ -268,6 +268,13 @@ everything-host = "<LAN_IP>"
 [l4_allow]
 lan = ["<LAN_CIDR>"]
 vpn = ["<VPN_CIDR>"]
+
+[session_auth]            # auth = "session" 的服务用它
+secret = "<32+ 字符随机串>"
+ttl    = 604800           # 秒，滑动续期
+
+[session_auth.users]
+alice = "pbkdf2_sha256$..."   # 用 gateway auth-hash 生成
 ```
 
 ### 5.3 `gateway/services.d/<slug>.toml`
@@ -296,6 +303,9 @@ health   = "/"                            # 可选
 
 # 可选：服务自己发布的非 HTTP 端口（登记进 summary 与防火墙清单）
 # direct_ports = [{ port = 6881, proto = "tcp" }, { port = 6881, proto = "udp" }]
+
+# 访问控制
+auth  = "none"                            # none | session（session 需 [session_auth]）
 
 # 导航页
 nav   = true                              # false = 隐藏（路由仍有效）
@@ -420,6 +430,8 @@ http://<slug>.<label>.local:<http_port>, http://<slug>-<label>.local:<http_port>
 }
 ```
 
+- `auth = "session"` 的站点把业务 handler 包进一个 `route`：`/_auth/*` 反代到同源鉴权服务，其余请求先向 `/check` 校验；2xx 时把 `Remote-User` 与刷新后的 `Set-Cookie` 带出，否则原样返回 302 到 `/_auth/login?next=<原路径>`。cookie 不带 `Domain`，因此绑定到当前主机（IP 入口也能用，且同一主机的所有端口共享会话）。
+
 - `log` 写三行块：`log { output stderr }` 单行形式会被 Caddyfile 解析器拒绝（`caddy adapt` 报 `Unexpected next token after '{' on same line`）。`http_port = 80` 时 `:<http_port>` 与省略端口等价。
 
 - 公共反代片段，A/B 与 C 站点共用：
@@ -541,6 +553,7 @@ networks:
 - `tls = "internal"` 时 A/B 用 `curl --resolve <name>:<https_port>:<base> --cacert <ca.crt>` 探测：连网关本身、SNI 取站点主机名、用内部 CA 校验证书链，因此不依赖观测机的名字解析，也顺带验证证书与主机名匹配。CA 通过 `<LAN_IP>:<http_port>/ca.crt` 取，取不到时退回 `-k`（只判可达）。C 仍按 IP 探测、只判可达。`<label>.local` 无法通过系统 DNS 解析时，用 mDNS 解析出的地址加 Host 头重试，并在结果中标注 via。
 - 每个 A/B：`curl -H "Host: ..." http://127.0.0.1:<http_port>/`；200 命中，404 表示该 Host 未声明，502 表示上游未起。
 - 每个 C：`curl http://127.0.0.1:<port>/` 或 TCP 连接；端口未声明时连接被拒。
+- `auth = "session"` 的入口：302/307（跳登录）与 401 记为通过；其它入口出现 401/302 记为失败。
 - 每个 L4：TCP connect（bash `/dev/tcp` 或 `nc`）。UDP 条目没有 TCP 握手，表中标为跳过，不计入失败。
 - mDNS：`dns-sd -G v4 <name>`（macOS）；Linux 用标准库向应答机器的 5353 发 A 查询（没装 nss-mdns 时 `getent hosts` 查不到 `.local`），拿到 `<LAN_IP>` 则通过，否则警告。
 - 跨机探测（两个入口共用同一套判定）：

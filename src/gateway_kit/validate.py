@@ -136,6 +136,18 @@ def validate_config(config: Config) -> None:
             )
 
     for service in config.services:
+        if service.auth == "session":
+            if config.session_auth is None:
+                _error(
+                    service.where,
+                    'auth = "session" 需要 machine.local.toml 的 [session_auth]'
+                    "（secret、users）",
+                )
+            elif not config.session_auth.users:
+                _error(
+                    "machine.local.toml",
+                    "session_auth.users 不能为空；运行 gateway auth-hash 生成哈希",
+                )
         combined = f"{service.slug}-{machine.label}"
         if len(combined.encode("utf-8")) > MAX_LABEL_BYTES:
             _error(

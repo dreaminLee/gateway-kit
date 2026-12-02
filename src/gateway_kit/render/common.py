@@ -17,6 +17,7 @@ from ..config import Config, load_config
 from ..errors import GatewayError
 from ..ports import SystemPorts, dump_lock, sync_lock
 from ..version import read_commit, read_version
+from .auth_app import SOURCE as AUTH_APP_SOURCE
 from .caddy_l7 import render_caddyfile, render_service_site
 from .compose import render_compose
 from .firewall import render_firewall_expected, render_firewall_ps1
@@ -92,6 +93,10 @@ def build_plan(
         "firewall.ps1": _product("firewall.ps1", render_firewall_ps1(config, header)),
         "mdns/names.txt": _product("mdns/names.txt", render_mdns_names(config)),
     }
+    if any(
+        service.enabled and service.auth == "session" for service in config.services
+    ):
+        products["auth/app.py"] = _product("auth/app.py", AUTH_APP_SOURCE)
     for service in config.services:
         if not service.enabled:
             continue

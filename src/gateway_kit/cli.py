@@ -58,6 +58,9 @@ def build_parser() -> argparse.ArgumentParser:
         help="通配应答器同时发布全局 IPv6 AAAA 记录",
     )
 
+    hash_cmd = commands.add_parser("auth-hash", help="生成 session 鉴权用的口令哈希")
+    hash_cmd.add_argument("--user", default="", help="用户名（可省略，仅用于提示）")
+    hash_cmd.add_argument("--password", default="", help="口令；省略时从标准输入读取")
     commands.add_parser("init", help="生成主机仓库骨架")
 
     new_service = commands.add_parser("new-service", help="生成服务骨架")
@@ -195,6 +198,33 @@ def _host_root(args: argparse.Namespace) -> Path:
     return Path.cwd().resolve()
 
 
+def cmd_auth_hash(args: argparse.Namespace) -> int:
+    import getpass
+    import hashlib
+    import secrets
+
+    password = args.password
+    if not password:
+        password = getpass.getpass("口令：")
+        if password != getpass.getpass("再输一次："):
+            print("两次输入不一致", file=sys.stderr)
+            return 2
+    if not password:
+        print("口令不能为空", file=sys.stderr)
+        return 2
+    salt = secrets.token_hex(8)
+    iterations = 200_000
+    digest = hashlib.pbkdf2_hmac(
+        "sha256", password.encode(), salt.encode(), iterations
+    ).hex()
+    value = f"pbkdf2_sha256${iterations}${salt}${digest}"
+    if args.user:
+        print(f"{args.user} = {value}")
+    else:
+        print(value)
+    return 0
+
+
 def cmd_init(args: argparse.Namespace) -> int:
     from .scaffold import init_host
 
@@ -248,6 +278,7 @@ def cmd_mdns(args: argparse.Namespace) -> int:
 
 
 COMMANDS = {
+    "auth-hash": cmd_auth_hash,
     "check": cmd_check,
     "render": cmd_render,
     "up": cmd_up,

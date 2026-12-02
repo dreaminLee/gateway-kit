@@ -13,6 +13,10 @@ CADDY_IMAGE = (
     "caddy:2-alpine@sha256:"
     "5f5c8640aae01df9654968d946d8f1a56c497f1dd5c5cda4cf95ab7c14d58648"
 )
+AUTH_IMAGE = (
+    "python:3.12-alpine@sha256:"
+    "c5ba3deef00c7758561a0f03c26f44f10589263d40e732b8748e0d1f38f6dd89"
+)
 NGINX_IMAGE = (
     "nginx:alpine@sha256:"
     "7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae"
@@ -76,6 +80,9 @@ def render_compose(config: Config, header: str) -> str:
 
     if nginx_enabled(config):
         lines.extend(_nginx_service(config))
+
+    if _session_auth_enabled(config):
+        lines.extend(_auth_service(config))
 
     lines.extend(
         [
@@ -155,6 +162,51 @@ def _l4_port_map(port: int, port_end: int | None, proto: str) -> str:
 def _health_url(port: int) -> str:
     suffix = "" if port == 80 else f":{port}"
     return f"http://127.0.0.1{suffix}/health"
+
+
+def _escape_dollars(value: str) -> str:
+    """compose 会展开 $VAR，哈希与密钥里的 $ 必须写成 $$。"""
+    return value.replace("$", "$$")
+
+
+def _session_auth_enabled(config: Config) -> bool:
+    return config.session_auth is not None and any(
+        service.enabled and service.auth == "session" for service in config.services
+    )
+
+
+def _auth_service(config: Config) -> list[str]:
+    auth = config.session_auth
+    assert auth is not None
+    users = ",".join(f"{user}:{digest}" for user, digest in auth.users.items())
+    secure = "true" if config.machine.tls == "internal" else "false"
+    probe = (
+        "import urllib.request;"
+        "urllib.request.urlopen('http://127.0.0.1:8080/login', timeout=3)"
+    )
+    return [
+        "",
+        "  auth:",
+        f"    image: {AUTH_IMAGE}",
+        "    container_name: gateway-auth",
+        "    restart: unless-stopped",
+        '    command: ["python", "/app/app.py"]',
+        "    environment:",
+        f"      AUTH_USERS: {_quote(_escape_dollars(users))}",
+        f"      AUTH_SECRET: {_quote(_escape_dollars(auth.secret))}",
+        f"      AUTH_TTL: {_quote(str(auth.ttl))}",
+        f"      AUTH_SECURE: {_quote(secure)}",
+        "    volumes:",
+        f"      - {_quote('./auth/app.py:/app/app.py:ro')}",
+        "    networks:",
+        "      - gateway",
+        "    healthcheck:",
+        f'      test: ["CMD", "python", "-c", {_quote(probe)}]',
+        "      interval: 30s",
+        "      timeout: 5s",
+        "      retries: 3",
+        "      start_period: 5s",
+    ]
 
 
 def _quote(value: str) -> str:

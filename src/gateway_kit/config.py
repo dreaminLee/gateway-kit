@@ -42,6 +42,7 @@ _SERVICE_KEYS = {
     "rewrite_host",
     "l4",
     "direct_ports",
+    "auth",
     "nav",
     "enabled",
 }
@@ -68,6 +69,13 @@ class Machine:
     vpn_ip: str | None
     hosts: Mapping[str, str]
     l4_allow: L4Allow | None
+
+
+@dataclass(frozen=True)
+class SessionAuth:
+    secret: str
+    ttl: int
+    users: Mapping[str, str]
 
 
 @dataclass(frozen=True)
@@ -105,6 +113,7 @@ class Service:
     rewrite_host: str | None
     l4: tuple[L4Port, ...]
     direct_ports: tuple[DirectPort, ...]
+    auth: str
     nav: bool
     enabled: bool
     source: Path
@@ -119,6 +128,7 @@ class Config:
     services: tuple[Service, ...]
     service_ports: Mapping[str, int]
     ports: Mapping[str, int]
+    session_auth: SessionAuth | None
     config_dir: Path
 
 
@@ -177,7 +187,7 @@ def load_config(
     if not nav_title:
         nav_title = f"{label} 服务"
 
-    lan_ip, vpn_ip, hosts, l4_allow = _parse_local(root)
+    lan_ip, vpn_ip, hosts, l4_allow, session_auth = _parse_local(root)
     services = _parse_services(root)
     lock = _read_lock(root)
 
@@ -211,6 +221,7 @@ def load_config(
         services=services,
         service_ports=service_ports,
         ports=final_lock,
+        session_auth=session_auth,
         config_dir=root,
     )
     validate.validate_config(config)
@@ -278,14 +289,14 @@ def _parse_nav_hosts(value: Any, label: str, where: str) -> tuple[str, ...]:
 
 def _parse_local(
     root: Path,
-) -> tuple[str | None, str | None, dict[str, str], L4Allow | None]:
+) -> tuple[str | None, str | None, dict[str, str], L4Allow | None, SessionAuth | None]:
     where = "machine.local.toml"
     path = root / "machine.local.toml"
     if not path.is_file():
-        return None, None, {}, None
+        return None, None, {}, None, None
 
     raw = _read_toml(path, where)
-    _check_keys(raw, {"machine", "hosts", "l4_allow"}, where)
+    _check_keys(raw, {"machine", "hosts", "l4_allow", "session_auth"}, where)
 
     machine_table = _table(raw.get("machine", {}), "machine", where)
     _check_keys(machine_table, _LOCAL_MACHINE_KEYS, where, "machine")
@@ -313,7 +324,31 @@ def _parse_local(
             _fail(where, "[l4_allow] 的 lan 与 vpn 不能同时为空")
         l4_allow = L4Allow(lan=lan, vpn=vpn)
 
-    return lan_ip, vpn_ip, hosts, l4_allow
+    session_auth = None
+    if "session_auth" in raw:
+        table = _table(raw["session_auth"], "session_auth", where)
+        _check_keys(table, {"secret", "ttl", "users"}, where, "session_auth")
+        secret = _str(_require(table, "secret", where), "session_auth.secret", where)
+        if len(secret) < 16:
+            _fail(where, "session_auth.secret 至少 16 个字符")
+        ttl = table.get("ttl", 604800)
+        if type(ttl) is not int or not 300 <= ttl <= 31536000:
+            _fail(where, f"session_auth.ttl 必须是 300–31536000 的整数：{ttl!r}")
+        users_table = _table(table.get("users", {}), "session_auth.users", where)
+        users: dict[str, str] = {}
+        for user, digest in users_table.items():
+            validate.check_dns_label(user, "session_auth.users 的用户名", where)
+            value = _str(digest, f"session_auth.users.{user}", where)
+            if not value.startswith("pbkdf2_sha256$"):
+                _fail(
+                    where,
+                    f"session_auth.users.{user} 必须是 pbkdf2_sha256$ 开头的哈希；"
+                    "运行 gateway auth-hash 生成",
+                )
+            users[user] = value
+        session_auth = SessionAuth(secret=secret, ttl=ttl, users=users)
+
+    return lan_ip, vpn_ip, hosts, l4_allow, session_auth
 
 
 def _cidr_list(value: Any, what: str, where: str) -> tuple[str, ...]:
@@ -418,6 +453,7 @@ def _parse_service(
     l4 = _parse_l4(table.get("l4", []), where)
     direct_ports = _parse_direct(table.get("direct_ports", []), where)
 
+    auth = _parse_choice(table, "auth", "none", {"none", "session"}, where)
     nav = _bool(table.get("nav", True), "nav", where)
     enabled = _bool(table.get("enabled", True), "enabled", where)
 
@@ -434,6 +470,7 @@ def _parse_service(
         rewrite_host=rewrite_host,
         l4=l4,
         direct_ports=direct_ports,
+        auth=auth,
         nav=nav,
         enabled=enabled,
         source=path,

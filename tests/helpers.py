@@ -51,11 +51,28 @@ def toml_dumps(data: dict[str, Any]) -> str:
     for name, value in data.items():
         if not isinstance(value, dict):
             continue
-        if lines:
-            lines.append("")
-        lines.append(f"[{_key(name)}]")
-        for field, field_value in value.items():
-            lines.append(f"{_key(field)} = {_value(field_value)}")
+        nested = {
+            field: field_value
+            for field, field_value in value.items()
+            if isinstance(field_value, dict)
+        }
+        flat = {
+            field: field_value
+            for field, field_value in value.items()
+            if not isinstance(field_value, dict)
+        }
+        if flat or not nested:
+            if lines:
+                lines.append("")
+            lines.append(f"[{_key(name)}]")
+            for field, field_value in flat.items():
+                lines.append(f"{_key(field)} = {_value(field_value)}")
+        for field, section in nested.items():
+            if lines:
+                lines.append("")
+            lines.append(f"[{_key(name)}.{_key(field)}]")
+            for inner, inner_value in section.items():
+                lines.append(f"{_key(inner)} = {_value(inner_value)}")
     return "\n".join(lines) + "\n"
 
 
@@ -91,6 +108,7 @@ def local_toml(
     vpn_ip: str | None = None,
     hosts: dict[str, str] | None = None,
     l4_allow: Any = _UNSET,
+    session_auth: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     data: dict[str, Any] = {"machine": {}}
     if lan_ip is not None:
@@ -103,6 +121,8 @@ def local_toml(
         l4_allow = {"lan": ["192.0.2.0/24"]}
     if l4_allow is not None:
         data["l4_allow"] = l4_allow
+    if session_auth is not None:
+        data["session_auth"] = session_auth
     return data
 
 

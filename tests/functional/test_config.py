@@ -413,3 +413,23 @@ def test_lock_unknown_top_level(host):
     )
     with pytest.raises(GatewayError, match="未知字段"):
         load(root)
+
+
+def test_session_auth_requires_section(host):
+    expect_error(
+        host,
+        r"\[session_auth\]",
+        services={"app": service_toml("app", port=8088, auth="session")},
+    )
+
+
+def test_session_auth_hash_format(host):
+    expect_error(
+        host,
+        "pbkdf2_sha256",
+        local=local_toml(
+            lan_ip="192.0.2.10",
+            session_auth={"secret": "0123456789abcdef", "users": {"alice": "plain"}},
+        ),
+        services={"app": service_toml("app", port=8088, auth="session")},
+    )

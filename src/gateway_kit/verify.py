@@ -193,6 +193,7 @@ def _service_rows(
     for service in config.services:
         if not service.enabled:
             continue
+        gated = service.auth != "none"
         name_a = f"{service.slug}.{machine.label}.local"
         name_b = f"{service.slug}-{machine.label}.local"
         if internal:
@@ -203,6 +204,7 @@ def _service_rows(
                     https_url(name_a, machine.https_port),
                     resolve=f"{name_a}:{machine.https_port}:{base}",
                     ca=ca,
+                    expect_login=gated,
                 )
             )
             rows.append(
@@ -212,6 +214,7 @@ def _service_rows(
                     https_url(name_b, machine.https_port),
                     resolve=f"{name_b}:{machine.https_port}:{base}",
                     ca=ca,
+                    expect_login=gated,
                 )
             )
             rows.append(
@@ -222,6 +225,7 @@ def _service_rows(
                         machine.lan_ip or base,
                         config.service_ports[service.slug],
                     ),
+                    expect_login=gated,
                 )
             )
         else:
@@ -370,6 +374,7 @@ def _http_row(
     via: str | None = None,
     resolve: str | None = None,
     ca: Path | None = None,
+    expect_login: bool = False,
 ) -> Row:
     if resolve is not None or ca is not None:
         status, error = _curl_status(connect_url or url, resolve=resolve, ca=ca)
@@ -390,6 +395,12 @@ def _http_row(
     elif status == 502:
         result = "502 上游未启动"
         ok = False
+    elif status in (401, 407) and expect_login:
+        result = f"{status} 需要登录"
+        ok = True
+    elif status in (302, 307) and expect_login:
+        result = "跳转登录"
+        ok = True
     else:
         result = f"HTTP {status}"
         ok = False

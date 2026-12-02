@@ -155,3 +155,40 @@ def test_off_mode_has_no_https_nav_site(host):
     config = load(host(services={"app": service_toml("app", port=8088)}))
     text = render_caddyfile(config, "# H")
     assert "https://" not in text
+
+
+SESSION_HASH = "pbkdf2_sha256$200000$salt$deadbeef"
+
+
+def _session_host(host):
+    return host(
+        machine=machine_toml(tls="internal", https_port=443),
+        local=local_toml(
+            lan_ip="192.0.2.10",
+            session_auth={
+                "secret": "0123456789abcdef0123",
+                "ttl": 3600,
+                "users": {"alice": SESSION_HASH},
+            },
+        ),
+        services={
+            "gated": service_toml("gated", port=8088, auth="session"),
+            "open": service_toml("open", port=8089),
+        },
+    )
+
+
+def test_session_gate_wraps_site_in_route(host):
+    config = load(_session_host(host))
+    gated = next(s for s in config.services if s.slug == "gated")
+    open_service = next(s for s in config.services if s.slug == "open")
+
+    text = render_service_site(config, gated, "# H")
+    assert "@auth path /_auth/*" in text
+    assert "uri strip_prefix /_auth" in text
+    assert "rewrite /check" in text
+    assert "header @has_cookie Set-Cookie" in text
+    assert "request_header -Remote-User" in text
+    assert text.count("@auth path /_auth/*") == 2  # A/B 与 C 各一个门
+
+    assert "_auth" not in render_service_site(config, open_service, "# H")

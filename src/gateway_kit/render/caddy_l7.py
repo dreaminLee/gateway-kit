@@ -113,6 +113,7 @@ def render_service_site(config: Config, service: Service, header: str) -> str:
         addresses = f":{port}"
         tls = []
     handler = [f"{TAB}{line}" for line in _handler(service)]
+    body = _session_gate(handler) if service.auth == "session" else handler
 
     lines = [
         header,
@@ -121,7 +122,7 @@ def render_service_site(config: Config, service: Service, header: str) -> str:
         f"{TAB}{TAB}output stderr",
         f"{TAB}}}",
         *tls,
-        *handler,
+        *body,
         "}",
         "",
         f"{addresses} {{",
@@ -129,10 +130,46 @@ def render_service_site(config: Config, service: Service, header: str) -> str:
         f"{TAB}{TAB}output stderr",
         f"{TAB}}}",
         *tls,
-        *handler,
+        *body,
         "}",
     ]
     return "\n".join(lines) + "\n"
+
+
+def _session_gate(handler: list[str]) -> list[str]:
+    """同源会话门：登录页挂在 /_auth/ 下，check 的 Set-Cookie 由手工 route 带出。"""
+    t2 = TAB * 2
+    t3 = TAB * 3
+    t4 = TAB * 4
+    t5 = TAB * 5
+    user = "{http.reverse_proxy.header.Remote-User}"
+    cookie = "{http.reverse_proxy.header.Set-Cookie}"
+    return [
+        f"{TAB}route {{",
+        f"{t2}@auth path /_auth/*",
+        f"{t2}handle @auth {{",
+        f"{t3}uri strip_prefix /_auth",
+        f"{t3}reverse_proxy auth:8080",
+        f"{t2}}}",
+        f"{t2}reverse_proxy auth:8080 {{",
+        f"{t3}method GET",
+        f"{t3}rewrite /check",
+        f"{t3}header_up X-Forwarded-Uri {{uri}}",
+        f"{t3}header_up X-Forwarded-Host {{host}}",
+        f"{t3}@ok status 2xx",
+        f"{t3}handle_response @ok {{",
+        f"{t4}route {{",
+        f"{t5}request_header -Remote-User",
+        f'{t5}@has_user not vars "{user}" ""',
+        f'{t5}request_header @has_user Remote-User "{user}"',
+        f'{t5}@has_cookie not vars "{cookie}" ""',
+        f'{t5}header @has_cookie Set-Cookie "{cookie}"',
+        f"{t4}}}",
+        f"{t3}}}",
+        f"{t2}}}",
+        *(TAB + line for line in handler),
+        f"{TAB}}}",
+    ]
 
 
 def _handler(service: Service) -> list[str]:
