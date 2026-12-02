@@ -17,7 +17,7 @@ from ..config import Config, load_config
 from ..errors import GatewayError
 from ..ports import SystemPorts, dump_lock, sync_lock
 from ..version import read_commit, read_version
-from .auth_app import SOURCE as AUTH_APP_SOURCE
+from .auth_app import auth_app_source
 from .caddy_l7 import render_caddyfile, render_service_site
 from .compose import render_compose
 from .firewall import render_firewall_expected, render_firewall_ps1
@@ -96,7 +96,7 @@ def build_plan(
     if any(
         service.enabled and service.auth == "session" for service in config.services
     ):
-        products["auth/app.py"] = _product("auth/app.py", AUTH_APP_SOURCE)
+        products["auth/app.py"] = _product("auth/app.py", auth_app_source())
     for service in config.services:
         if not service.enabled:
             continue
